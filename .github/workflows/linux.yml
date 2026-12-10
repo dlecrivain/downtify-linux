@@ -1,0 +1,51 @@
+name: Linux desktop
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/linux.yml'
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'tests/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'vite.config.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tests/platform.test.mjs
+      - name: Build the x86-64 Debian package
+        run: pnpm tauri build --ci --bundles deb -- --locked
+      - name: Verify package architecture and hash
+        run: |
+          cd src-tauri/target/release/bundle/deb
+          test "$(dpkg-deb -f ./*.deb Architecture)" = amd64
+          sha256sum ./*.deb > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downtify-linux-amd64
+          path: src-tauri/target/release/bundle/deb/*
+          if-no-files-found: error

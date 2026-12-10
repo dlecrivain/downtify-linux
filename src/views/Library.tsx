@@ -842,7 +842,7 @@ export function Library({
       <div className="pane-wrap">
       {lyricsOpen && <LyricsView />}
       <section className="pane">
-        <div className="pane-head">
+        <div className={`pane-head${section === "home" && !empty ? " pane-home-head" : ""}`}>
           {scope.album || scope.artist || scope.playlist ? (
             <button className="icon back" onClick={() => setScope({})} title="Back">
               ←

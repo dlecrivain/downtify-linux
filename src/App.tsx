@@ -23,6 +23,7 @@ import { Added, AddedCard } from "./components/AddedCard";
 import { LinkCards } from "./components/LinkCard";
 import { applyLinkTargets, collectionLink, linkTargetsWaiting, startLink } from "./linkDownload";
 import type { Track } from "./api";
+import { isLinux } from "./platform";
 
 const LIST_SECTIONS = new Set(["tracks", "albums", "playlists", "search"]);
 
@@ -423,7 +424,7 @@ export default function App() {
   }
 
   return (
-    <div className={`shell ${layout.sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div className={`shell${isLinux ? " linux-modern" : ""}${layout.sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       {/* The whole bar drags the window, and double-clicking it maximizes or
           restores; buttons and the search box are left out. See
           onTitleBarMouseDown for why this isn't Tauri's drag region. */}

@@ -188,7 +188,7 @@ pub async fn pair(base: &str, code: &str, device_name: &str) -> Result<PairRespo
         .json(&serde_json::json!({
             "code": code,
             "device_name": device_name,
-            "platform": "windows",
+            "platform": std::env::consts::OS,
         }))
         .send()
         .await

@@ -1,0 +1,23 @@
+# Downtify Desktop on Linux
+
+Linux preview based on the `mrcool5556/downtify-windows` desktop client (base `4397319`, AGPL-3.0). This is a Tauri/Rust **client** for an existing Downtify server, not a new server. No Electron, no server-side changes, and no server address or pairing data baked in. Fresh Linux installs use Downtify’s black-and-green theme. Saved theme choices are preserved; select **Settings → Theme → Downtify** to switch back.
+
+## Install and pair
+
+On Debian-family systems, install the single `.deb` built for your architecture. For the `0.5.3-1modern2` Intel/AMD build, run `sudo apt install ./Downtify_0.5.3-1modern2_amd64.deb` from its download folder. Include `./` so APT reads the local file. Launch Downtify from the app menu, enter your server URL, select **Check**, then enter the one-time code from the server’s **Settings → Apps → Pair a phone**. Linux stores credentials in the system Secret Service. If pairing reports a keyring error, unlock or enable that service in your desktop session before requesting a new code. Uninstall with `sudo apt remove downtify`; this does not remove your library or app data.
+
+## Build and test
+
+Use an environment with Rust stable, Node 24+, pnpm 10, and `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev`. From the repo root:
+
+```sh
+pnpm install --frozen-lockfile
+node --test tests/platform.test.mjs
+pnpm tauri build --ci --bundles deb -- --locked
+```
+
+This builds for the machine’s native architecture. Output: `src-tauri/target/release/bundle/deb/`. `.github/workflows/linux.yml` defines an amd64 build, not a published release. To exercise the GUI and credential round-trip with an isolated loopback fixture, run `xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /absolute/path/to/downtify-desktop` with `xvfb`, `xdotool`, `dbus-x11`, `gnome-keyring`, and Python installed. The smoke test uses a throwaway desktop profile. It is not a test of live audio or of the user’s production library.
+
+## Out of scope for this preview
+
+Linux system media keys/MPRIS, automatic updates, full browser-player feature parity, and a macOS installer. Windows integration and installer are unchanged. Use the distro package installer to install future Linux test builds; there is no Linux update feed yet.

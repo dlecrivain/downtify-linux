@@ -1,5 +1,5 @@
 //! Persistent app settings (JSON in the app config dir) and the device
-//! token (Windows Credential Manager via `keyring`).
+//! token (system credential store via `keyring`).
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -23,7 +23,7 @@ pub struct Settings {
     #[serde(default)]
     pub keep_played: bool,
     /// Closing the window hides to the tray and keeps playing.
-    #[serde(default = "default_true")]
+    #[serde(default = "default_close_to_tray")]
     pub close_to_tray: bool,
     /// Mirror of the autostart registration, for the UI.
     #[serde(default)]
@@ -63,6 +63,11 @@ fn default_true() -> bool {
     true
 }
 
+fn default_close_to_tray() -> bool {
+    // A GNOME session need not show tray icons at all.
+    cfg!(windows)
+}
+
 impl Settings {
     pub fn paired(&self) -> bool {
         !self.server_url.is_empty() && !self.device_id.is_empty()
@@ -80,7 +85,7 @@ pub fn load(path: &Path) -> Settings {
     let mut s: Settings = fs::read_to_string(path)
         .ok()
         .and_then(|txt| serde_json::from_str(&txt).ok())
-        .unwrap_or_default();
+        .unwrap_or_else(|| Settings { close_to_tray: default_close_to_tray(), ..Settings::default() });
     if s.music_dir.is_empty() {
         s.music_dir = default_music_dir().to_string_lossy().into_owned();
     }

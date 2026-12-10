@@ -4,6 +4,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { Track, api } from "./api";
+import { mediaUrl } from "./platform";
 
 /** A song row as the server's search / similar / chart / resolve endpoints return it. */
 export interface OnlineSong {
@@ -130,7 +131,7 @@ export const isOnline = (t: Track) => !!t.online;
 /** Where the player gets audio for an online pseudo track. */
 export async function onlineSource(t: Track): Promise<string> {
   const o = t.online!;
-  if (o.video_id) return `http://media.localhost/online/${o.video_id}`;
+  if (o.video_id) return mediaUrl(`online/${o.video_id}`);
   if (o.preview) return o.preview;
   const r = await discoverApi<{ preview_url?: string }>("GET", `/api/preview?artist=${enc(t.artist)}&title=${enc(t.title)}&duration=${t.duration || 0}`);
   if (!r.preview_url) throw new Error("No preview for this song. Download it to listen.");

@@ -1,6 +1,8 @@
 // Update state shared by the Settings dot and the About page.
 import { useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { isWindows } from "./platform";
 import { listen } from "@tauri-apps/api/event";
 
 export interface Release {
@@ -37,6 +39,10 @@ export async function checkForUpdates() {
   if (state.checking) return;
   set({ checking: true, error: "" });
   try {
+    if (!isWindows) {
+      set({ current: await getVersion(), checkedAt: Date.now() });
+      return;
+    }
     const r = await invoke<{ current: string; newer: Release[] }>("check_updates");
     set({ current: r.current, newer: r.newer, checkedAt: Date.now() });
   } catch (e) {
@@ -55,11 +61,11 @@ export async function installUpdate(release: Release) {
   }
 }
 
-listen<UpdateState["progress"]>("update-progress", (e) => set({ progress: e.payload }));
-
-// Check shortly after start and every six hours.
-setTimeout(checkForUpdates, 8000);
-setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+if (isWindows) {
+  listen<UpdateState["progress"]>("update-progress", (e) => set({ progress: e.payload }));
+  setTimeout(checkForUpdates, 8000);
+  setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+}
 
 export function useUpdates(): UpdateState {
   return useSyncExternalStore(

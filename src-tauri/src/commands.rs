@@ -50,7 +50,7 @@ fn device_name() -> String {
         .ok()
         .and_then(|h| h.into_string().ok())
         .filter(|h| !h.is_empty())
-        .unwrap_or_else(|| "Windows PC".into())
+        .unwrap_or_else(|| "Downtify Desktop".into())
 }
 
 #[tauri::command]
@@ -1327,11 +1327,17 @@ pub fn window_opacity_now(app: tauri::AppHandle, percent: u8) {
 
 #[tauri::command]
 pub async fn check_updates() -> Result<crate::updater::UpdateCheck, String> {
+    if !cfg!(windows) {
+        return Err("Use your package manager to update Downtify on Linux".into());
+    }
     crate::updater::check().await
 }
 
 #[tauri::command]
 pub async fn install_update(app: tauri::AppHandle, release: Value) -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("Use your package manager to update Downtify on Linux".into());
+    }
     let r: crate::updater::Release = serde_json::from_value(release).map_err(|e| e.to_string())?;
     crate::updater::install(app, r).await
 }

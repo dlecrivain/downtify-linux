@@ -9,6 +9,7 @@ import { lookDraft, useLookDraft } from "../lookDraft";
 import { downloadsApi } from "../downloads";
 import { usePlayer } from "../player/usePlayer";
 import { checkForUpdates, fmtMb, installUpdate, useUpdates } from "../updates";
+import { isWindows } from "../platform";
 
 interface Props {
   tab: string;
@@ -129,7 +130,7 @@ function General({ settings, onSettings, setError, setTab }: Sub & { setTab: (t:
                 .catch((err) => setError(String(err)))
             }
           />
-          Start Downtify when Windows starts
+          Start Downtify when I sign in
         </label>
 
       </section>
@@ -367,10 +368,10 @@ function About({ setError }: { setError: (s: string) => void }) {
             ♫
           </span>
           <div>
-            <h2>Downtify for Windows</h2>
+            <h2>Downtify Desktop</h2>
             <div className="hint">Version {u.current || "…"}</div>
           </div>
-          <div className="about-update">
+          {isWindows && <div className="about-update">
             {u.progress ? (
               <div className="upd-progress" title={u.progress.message}>
                 <div className="upd-bar">
@@ -391,7 +392,7 @@ function About({ setError }: { setError: (s: string) => void }) {
             <button className="ghost small" onClick={checkForUpdates} disabled={u.checking || !!u.progress}>
               Check again
             </button>
-          </div>
+          </div>}
         </div>
         {latest && !u.progress && (
           <p className="hint" style={{ marginTop: 10 }}>

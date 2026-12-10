@@ -1,0 +1,23 @@
+{
+  "app": {
+    "windows": [{
+      "title": "Downtify",
+      "width": 1100,
+      "height": 720,
+      "minWidth": 820,
+      "minHeight": 520,
+      "decorations": false,
+      "transparent": false
+    }]
+  },
+  "bundle": {
+    "targets": ["deb"],
+    "linux": {
+      "deb": {
+        "depends": ["gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
+        "recommends": ["gnome-keyring | kwalletmanager"]
+      },
+      "appimage": { "bundleMediaFramework": true }
+    }
+  }
+}

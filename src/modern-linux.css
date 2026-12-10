@@ -1,0 +1,177 @@
+/* Full Linux window only. Keep the chosen palette, density and player skin. */
+.shell.linux-modern {
+  --sidebar-w: 208px;
+  --modern-line: var(--border);
+  background: var(--bg);
+}
+@supports (color: color-mix(in srgb, white, black)) {
+  .shell.linux-modern { --modern-line: color-mix(in srgb, var(--fg) 11%, transparent); }
+}
+.shell.linux-modern .sidebar {
+  width: var(--sidebar-w);
+}
+.shell.linux-modern.sidebar-collapsed { --sidebar-w: 56px; }
+.linux-modern .topbar {
+  background: var(--bg);
+  border-bottom: 1px solid var(--modern-line);
+  min-height: 60px;
+  box-shadow: none;
+}
+.linux-modern .topleft, .linux-modern .sidebar {
+  background: var(--bg);
+  border-right: 1px solid var(--modern-line);
+}
+.linux-modern .brand { letter-spacing: -.025em; font-weight: 750; }
+.linux-modern .brand .server-name { display: none; }
+
+/* The Linux full-window rendition of the built-in Downtify theme only. */
+:root[data-theme="downtify"] .shell.linux-modern {
+  --bg: #0e100f;
+  --bg-2: #151916;
+  --bg-3: #202821;
+  --fg: #f0f5f0;
+  --fg-2: #a7b4ab;
+  --border: #2b382f;
+  --accent-2: #42e476;
+  --green-wash: #14281b;
+  --green-chip: #1c3323;
+}
+:root[data-theme="downtify"] .linux-modern .brand .logo {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+}
+:root[data-theme="downtify"] .linux-modern .sidebar > .nav.active {
+  background: var(--green-wash);
+  color: var(--accent);
+}
+:root[data-theme="downtify"] .linux-modern .pane-home-head {
+  background: linear-gradient(108deg, var(--green-wash), var(--bg) 84%);
+  border-radius: 12px 12px 0 0;
+  padding-inline: 16px;
+}
+:root[data-theme="downtify"] .linux-modern .home-entries {
+  background: linear-gradient(108deg, var(--green-wash), var(--bg) 84%);
+  border-radius: 0 0 12px 12px;
+  padding: 0 16px 14px;
+  border: 0;
+}
+:root[data-theme="downtify"] .linux-modern .home-entries button {
+  border-radius: 999px;
+  background: var(--green-chip);
+  padding: 7px 12px;
+}
+:root[data-theme="downtify"] .linux-modern .home-entries button:hover {
+  background: #294733;
+}
+:root[data-theme="downtify"][data-s-play="modern"] .linux-modern .playerbar button.k-play {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root[data-theme="downtify"][data-s-play="modern"] .linux-modern .playerbar button.k-play:hover:not(:disabled) {
+  background: var(--accent-2);
+}
+:root[data-theme="downtify"] .linux-modern .tracks tr.current {
+  background: var(--green-wash);
+}
+:root[data-theme="downtify"] .linux-modern .tracks tr.current td.c-title {
+  color: var(--accent);
+}
+.linux-modern .topbar .searchbox {
+  margin-left: clamp(14px, 2.2vw, 32px);
+  min-width: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.linux-modern .sidebar { padding: 18px 10px 10px; }
+.linux-modern .sidebar :is(.nav, .pl) { min-height: 34px; border-radius: 8px; }
+.linux-modern .sidebar .nav.active { color: var(--accent); }
+.linux-modern .sidebar-title {
+  margin-top: 21px;
+  letter-spacing: .095em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+.linux-modern .sidebar-foot { border-top: 1px solid var(--modern-line); }
+.linux-modern .pane { padding-inline: clamp(16px, 2.65vw, 38px); }
+.linux-modern .pane-head { --head-h: 66px; margin-bottom: 10px; }
+.linux-modern .pane:has(.home) { --head-h: 76px; }
+.linux-modern .pane:has(.home) .pane-head { height: var(--head-h); margin-bottom: 0; }
+.linux-modern .pane-head h2 { font-size: clamp(20px, 2.5vw, 34px); letter-spacing: -.042em; }
+.linux-modern .home-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--modern-line);
+}
+.linux-modern .home-entries button {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 7px 10px;
+}
+.linux-modern .home-entries button:hover { background: var(--bg-3); }
+.linux-modern .home-entries button b { font-size: 13px; }
+.linux-modern .home-entries button small { font-variant-numeric: tabular-nums; }
+.linux-modern .home h3 { margin: 22px 0 12px; font-size: 19px; letter-spacing: -.025em; }
+.linux-modern .home .strip .grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(114px, calc((100% - 60px) / 5));
+  gap: 15px;
+  overflow-x: auto;
+  padding: 3px 3px 8px;
+}
+.linux-modern .home .strip .tile {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  align-self: start;
+}
+.linux-modern .home .strip .tile-art { border-radius: 9px; margin-bottom: 8px; }
+.linux-modern .home .strip .tile:hover .tile-title { text-decoration: underline; }
+.linux-modern .home .strip .tile-meta { font-size: 11px; }
+.linux-modern .tracks th { border-bottom-color: var(--modern-line); }
+.linux-modern .tracks td { border-bottom-color: var(--modern-line); }
+.linux-modern .tracks .row-art { border-radius: 5px; }
+.linux-modern .playerbar {
+  min-height: 76px;
+  grid-template-columns: minmax(146px, 1fr) minmax(292px, 1.65fr) minmax(155px, 1fr);
+  gap: clamp(8px, 1.4vw, 20px);
+  padding: 7px 16px;
+  border-top: 1px solid var(--modern-line);
+  box-shadow: none;
+}
+.linux-modern .pb-art { width: 46px; height: 46px; border-radius: 7px; }
+.linux-modern .pb-volume { width: clamp(44px, 7vw, 105px); }
+.linux-modern .queue { width: 292px; border-left-color: var(--modern-line); }
+.linux-modern :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (max-width: 1050px) {
+  .shell.linux-modern:not(.sidebar-collapsed) { --sidebar-w: 178px; }
+  .linux-modern .queue { width: 258px; }
+  .linux-modern .home .strip .grid { grid-auto-columns: minmax(114px, calc((100% - 45px) / 4)); }
+}
+@media (max-width: 950px) {
+  .linux-modern .content { position: relative; }
+  .linux-modern .queue {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 8;
+    box-shadow: -10px 0 26px #0005;
+  }
+  .linux-modern .topbar .searchbox kbd { display: none; }
+}
