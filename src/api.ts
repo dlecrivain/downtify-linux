@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { mediaUrl } from "./platform";
+import { mediaUrl, soundUrl } from "./platform";
 
 export interface Settings {
   server_url: string;
@@ -204,7 +204,7 @@ export const playerApi = {
   setStreamQuality: (quality: string) => invoke<Settings>("set_stream_quality", { quality }),
 };
 
-export const localTrackUrl = (id: string) => mediaUrl(`track/${id}`);
+export const localTrackUrl = (id: string) => soundUrl(`track/${id}`);
 export const coverUrl = (id: string, size: 150 | 300 | 600 = 300) => mediaUrl(`cover/${id}?size=${size}`);
 
 export const homeApi = {

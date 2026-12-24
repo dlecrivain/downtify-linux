@@ -24,6 +24,10 @@ This builds for the machine’s native architecture. Output: `src-tauri/target/r
 
 Reading the access key from the desktop keyring needs a permission: `sudo snap connect downtify-desktop:password-manager-service`.
 
+## Downloaded songs
+
+WebKitGTK plays sound from ordinary web addresses only, so `src-tauri/src/sound.rs` serves the downloaded songs to the player over HTTP. It listens on `127.0.0.1` alone, on a free port, under an address with a random part that changes at every start.
+
 ## System media controls
 
 WebKitGTK publishes the browser's Media Session over MPRIS, so `src/mediaSession.ts` only describes the song and answers the buttons; there is no native code. The desktop loads the cover itself, from an address signed by the server. To see what is published while a song plays: `busctl --user list | grep mpris`.

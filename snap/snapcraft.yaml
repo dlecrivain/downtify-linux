@@ -52,6 +52,8 @@ apps:
       - audio-playback
       - home
       - network
+      # The app serves the downloaded songs to its own player, on this computer.
+      - network-bind
       - password-manager-service
       - unity7
     slots: [mpris]

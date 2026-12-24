@@ -7,6 +7,8 @@ mod server;
 mod settings;
 #[cfg(windows)]
 mod smtc;
+#[cfg(target_os = "linux")]
+mod sound;
 #[cfg(windows)]
 mod thumbbar;
 mod tray;
@@ -93,6 +95,10 @@ pub fn run() {
                 #[cfg(windows)]
                 smtc: Mutex::new(smtc),
             });
+            #[cfg(target_os = "linux")]
+            if let Err(e) = sound::start(app.handle()) {
+                eprintln!("downloaded songs unavailable: {e}");
+            }
             commands::verify_local_files(app.handle());
             {
                 let state = app.state::<AppState>();
@@ -131,6 +137,8 @@ pub fn run() {
             commands::stream_url,
             commands::cover_address,
             media::online_error,
+            #[cfg(target_os = "linux")]
+            sound::sound_address,
             commands::set_like,
             commands::report_listen,
             commands::flush_listens,
