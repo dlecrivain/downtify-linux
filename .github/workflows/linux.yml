@@ -8,7 +8,7 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   push:
-    branches: [main, snap]
+    branches: [main]
     tags: ['v*', 'snap-*']
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:

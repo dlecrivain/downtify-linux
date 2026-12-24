@@ -1,0 +1,41 @@
+name: Snap draft, play songs
+on:
+  push:
+    branches: [snap]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [stream, local]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the snap built before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 dbus-user-session gnome-keyring xdg-desktop-portal pulseaudio python3-gi python3-pil) >/dev/null &
+          gh run download 51597271042 -n downtify-snap-amd64
+          sudo snap install --dangerous ./downtify-desktop_*.snap
+          sudo snap connect downtify-desktop:password-manager-service
+          wait
+      - name: Pair and play
+        run: |
+          sudo loginctl enable-linger "$USER"; sleep 3
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
+          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink" || true
+          /usr/libexec/xdg-desktop-portal & sleep 3
+          xvfb-run -a bash tests/smoke-snap.sh > smoke.log 2>&1 || { tail -n 20 smoke.log; exit 1; }
+          xvfb-run -a bash draft/media.sh ${{ matrix.mode }} > media.log 2>&1 || true
+          cat media.log; cat /tmp/demo.log | tail -n 20
+          { timeout 40 snap run --shell downtify-desktop -c "python3 $PWD/tests/snap_network.py" 2>&1 | tail -n 1; grep -E "\||tracks|mpris|Failed|rror" media.log | grep -vE "chassis|pm_profile" | tail -n 14 | cut -c1-110; } > notice.txt || true
+          python3 -c "print('::notice title=${{ matrix.mode }}::'+open('notice.txt').read().replace('%','%25').replace('\n','%0A'))"
+          grep -q 'Seek +60s | Playing' media.log
