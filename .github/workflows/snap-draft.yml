@@ -32,8 +32,11 @@ jobs:
           sudo loginctl enable-linger "$USER"; sleep 3
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
           printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
-          xvfb-run -a bash tests/smoke-snap.sh
+          xvfb-run -a bash tests/smoke-snap.sh > smoke.log 2>&1 && r=0 || r=1
+          cat smoke.log; tail -n 9 smoke.log | while read -r l; do echo "::notice title=smoke::${l:0:300}"; done
+          exit $r
       - name: Media controls
+        if: always()
         run: |
           sudo apt-get install -y --no-install-recommends pulseaudio python3-gi python3-pil
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus

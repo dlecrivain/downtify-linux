@@ -13,15 +13,22 @@ start() {
   xdotool windowfocus --sync "$window"
   sleep 3
 }
+# The first start of a snap is slow: type again until the page answers.
+until_seen() {
+  local pattern=$1 text=$2
+  for _ in 1 2 3 4 5 6; do
+    xdotool key ctrl+a
+    xdotool type --delay 40 "$text"
+    xdotool key Return
+    for _ in $(seq 1 8); do grep -q "$pattern" "$log/server.log" && return; sleep 1; done
+  done
+  echo "missing: $pattern"; return 1
+}
 start
-xdotool type 'http://127.0.0.1:18453'
-xdotool key Return
-wait_for 'GET /api/server/info HTTP/.* 200'
+until_seen 'GET /api/server/info HTTP/.* 200' 'http://127.0.0.1:18453'
 sleep 1
 xdotool key Tab Tab
-xdotool type 'TEST-1234'
-xdotool key Return
-wait_for 'POST /api/auth/pair HTTP/.* 200'
+until_seen 'POST /api/auth/pair HTTP/.* 200' 'TEST-1234'
 wait_for 'GET /api/v1/library?[^ ]* HTTP/.* 200'
 pkill -f usr/bin/downtify-desktop
 sleep 2
