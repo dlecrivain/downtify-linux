@@ -17,11 +17,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p snap/local && gh release download --pattern '*.deb' --output snap/local/downtify.deb
-      - uses: snapcore/action-build@v1
-        id: build
+      # The runner is the Ubuntu the snap is based on, so it can build it directly.
+      - name: Build the snap
+        run: |
+          sudo snap install snapcraft --classic
+          sudo snapcraft pack --destructive-mode
+          sudo chown "$USER" downtify-desktop_*.snap
       - name: Install the snap
         run: |
-          sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
+          sudo snap install --dangerous ./downtify-desktop_*.snap
           snap connections downtify-desktop
           sudo snap connect downtify-desktop:password-manager-service
           sudo snap connect downtify-desktop:audio-playback || true
