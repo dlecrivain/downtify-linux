@@ -22,7 +22,7 @@ import {
 import { usePlayer } from "../player/usePlayer";
 import { player as playerSingleton } from "../player/store";
 import { likeBus } from "../likeBus";
-import { saveAndLike } from "../saveLike";
+import { addToLibrary, saveAndLike } from "../saveLike";
 import { DensityPicker, useLayout } from "../layout";
 import { DownloadButton } from "../components/DownloadButton";
 import { Downloads } from "./Downloads";
@@ -1168,8 +1168,8 @@ export function trackMenu(
     { label: label("Play"), onClick: () => (opts.playFirst ? opts.playFirst() : player.playList(tracks, 0)) },
     { label: label("Play next"), onClick: () => player.playNext(tracks) },
     { label: label("Add to queue"), onClick: () => player.addToQueue(tracks) },
-    { label: label("Add to playlist"), submenu: addToPlaylistItems(env, () => ids, opts.addToPlaylist) },
   ];
+  if (!one?.online) items.push({ label: label("Add to playlist"), submenu: addToPlaylistItems(env, () => ids, opts.addToPlaylist) });
   if (inPlaylist && opts.removeFromPlaylist) {
     items.push({ label: label(`Remove from "${inPlaylist.name}"`), disabled: !env.online, onClick: () => opts.removeFromPlaylist!(inPlaylist.name, ids) });
   }
@@ -1189,7 +1189,19 @@ export function trackMenu(
       },
     });
   }
-  if (!allLocal) items.push({ label: label("Download to this PC"), disabled: !env.online, onClick: () => downloadsApi.download(tracks.filter((t) => !t.local_path).map((t) => t.id)) });
+  if (one?.online)
+    items.push({
+      label: "Add to library (download on server)",
+      disabled: !env.online,
+      onClick: () => {
+        env.setNotice(`Adding "${one.title}" to your library on the server`);
+        addToLibrary(one).then(
+          () => env.setNotice(`"${one.title}" is in your library`),
+          (e) => env.setNotice(String(e)),
+        );
+      },
+    });
+  else if (!allLocal) items.push({ label: label("Download to this PC"), disabled: !env.online, onClick: () => downloadsApi.download(tracks.filter((t) => !t.local_path).map((t) => t.id)) });
   if (anyLocal) {
     // One file only: Explorer opens a window per folder, so a big selection would open dozens.
     const shown = opts.clicked?.local_path ? opts.clicked : tracks.find((t) => t.local_path)!;
