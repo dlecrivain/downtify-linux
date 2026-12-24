@@ -8,3 +8,9 @@ export function mediaUrl(route: string): string {
 
 export const isWindows = typeof navigator !== "undefined" && /\bWindows\b/.test(navigator.userAgent);
 export const isLinux = typeof navigator !== "undefined" && /\bLinux\b/.test(navigator.userAgent);
+
+/** What the desktop's file browser is called in buttons and menus. */
+export const fileManager = isWindows ? "File Explorer" : "the file manager";
+
+/** Where the source of this build lives. */
+export const sourceUrl = isLinux ? "https://github.com/dlecrivain/downtify-linux" : "https://github.com/mrcool5556/downtify-windows";

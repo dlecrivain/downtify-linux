@@ -9,7 +9,7 @@ import { lookDraft, useLookDraft } from "../lookDraft";
 import { downloadsApi } from "../downloads";
 import { usePlayer } from "../player/usePlayer";
 import { checkForUpdates, fmtMb, installUpdate, useUpdates } from "../updates";
-import { isWindows } from "../platform";
+import { isLinux, isWindows, sourceUrl } from "../platform";
 
 interface Props {
   tab: string;
@@ -332,7 +332,7 @@ function Music({ settings, onSettings, setError }: Sub) {
       <div className="row">
         <button onClick={chooseFolder}>Change folder…</button>
         <button className="ghost" onClick={() => api.openMusicFolder().catch((e) => setError(String(e)))}>
-          Open in Explorer
+          {isWindows ? "Open in Explorer" : "Open folder"}
         </button>
         {settings.music_dir !== settings.default_music_dir && (
           <button className="ghost" onClick={() => api.setMusicDir(settings.default_music_dir).then((v) => { onSettings(v); return findExisting(); }).catch((e) => setError(String(e)))}>
@@ -421,9 +421,9 @@ function About({ setError }: { setError: (s: string) => void }) {
         <div className="setting-row">
           <div>
             <b>Source code</b>
-            <div className="hint">AGPL-3.0, on GitHub.</div>
+            <div className="hint">AGPL-3.0, on GitHub.{isLinux && " Linux version, based on Downtify for Windows."}</div>
           </div>
-          <button onClick={() => openUrl("https://github.com/mrcool5556/downtify-windows")}>GitHub</button>
+          <button onClick={() => openUrl(sourceUrl)}>GitHub</button>
         </div>
         <div className="setting-row">
           <div>

@@ -35,6 +35,7 @@ import { CollectionPage, DiscoverPage } from "./DiscoverPage";
 import { OnlineList } from "../components/OnlineList";
 import { OnlineSong, discoverApi, findInLibrary, libraryIndex, resolveCollection, searchOnline } from "../discover";
 import { listen } from "@tauri-apps/api/event";
+import { fileManager } from "../platform";
 import { useUpdates } from "../updates";
 import { Section, nav, useNav } from "../nav";
 import { setLayout } from "../layout";
@@ -1193,9 +1194,9 @@ export function trackMenu(
     // One file only: Explorer opens a window per folder, so a big selection would open dozens.
     const shown = opts.clicked?.local_path ? opts.clicked : tracks.find((t) => t.local_path)!;
     items.push({
-      label: "Show in File Explorer",
+      label: `Show in ${fileManager}`,
       onClick: () =>
-        revealItemInDir(shown.local_path!).catch(() => env.setNotice(`Couldn't open "${shown.title}" in File Explorer; the file may have been moved or deleted.`)),
+        revealItemInDir(shown.local_path!).catch(() => env.setNotice(`Couldn't open "${shown.title}" in ${fileManager}; the file may have been moved or deleted.`)),
     });
     items.push({ label: label("Remove from this PC"), onClick: () => downloadsApi.removeLocal(tracks.filter((t) => t.local_path).map((t) => t.id)) });
   }
