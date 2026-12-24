@@ -29,7 +29,9 @@ def state(t):
     g=call(n,'/org/mpris/MediaPlayer2','org.freedesktop.DBus.Properties','GetAll',GLib.Variant('(s)',('org.mpris.MediaPlayer2.Player',)))[0]
     m=g['Metadata']; print(t,'|',g['PlaybackStatus'],'|',m.get('xesam:title'),'|',m.get('xesam:artist'),'|',m.get('xesam:album'),'| art',m.get('mpris:artUrl'),'| pos',round(call(n,'/org/mpris/MediaPlayer2','org.freedesktop.DBus.Properties','Get',GLib.Variant('(ss)',('org.mpris.MediaPlayer2.Player','Position')))[0]/1e6))
 def cmd(m,a=None): call(mpris(),'/org/mpris/MediaPlayer2','org.mpris.MediaPlayer2.Player',m,a)
-print('tray Play:',tray('Play')); time.sleep(2); state('lecture')
+t0=time.time(); print('tray Play:',tray('Play'))
+while not mpris() and time.time()-t0<40: time.sleep(1)
+print('mpris after %.0f s:'%(time.time()-t0),mpris()); state('lecture')
 if mpris():
     print('nom',mpris(),'| identité',call(mpris(),'/org/mpris/MediaPlayer2','org.freedesktop.DBus.Properties','Get',GLib.Variant('(ss)',('org.mpris.MediaPlayer2','Identity')))[0])
     cmd('Next'); state('Next'); cmd('Previous'); state('Previous'); cmd('Pause'); state('Pause'); cmd('PlayPause'); state('PlayPause')
