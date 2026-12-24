@@ -39,14 +39,12 @@ layout:
   /var/tmp:
     bind: $SNAP_COMMON/tmp
 
-slots:
-  # WebKitGTK publishes the media controls as org.mpris.MediaPlayer2.org.webkit.*
-  mpris:
-    name: org
-
 apps:
   downtify-desktop:
-    command: usr/bin/downtify-desktop
+    # WebKitGTK publishes the media controls under the program's name when it
+    # looks like an application ID, and a snap may only use its own name:
+    # org.mpris.MediaPlayer2.downtify-desktop.*
+    command: usr/bin/downtify-desktop.app
     desktop: usr/share/applications/Downtify.desktop
     autostart: Downtify.desktop
     extensions: [gnome]
@@ -66,10 +64,13 @@ parts:
     # The GNOME runtime has no AAC decoder.
     stage-packages:
       - gstreamer1.0-libav
+    organize:
+      usr/bin/downtify-desktop: usr/bin/downtify-desktop.app
     override-build: |
       craftctl default
       # Debian finds these two through alternatives, which a snap does not have.
       cd "$CRAFT_PART_INSTALL/usr/lib/x86_64-linux-gnu"
       ln -sf blas/libblas.so.3 lapack/liblapack.so.3 .
-      sed -i 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' "$CRAFT_PART_INSTALL/usr/share/applications/Downtify.desktop"
+      sed -i -e 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' -e 's|^StartupWMClass=.*|&.app|' \
+        "$CRAFT_PART_INSTALL/usr/share/applications/Downtify.desktop"
       craftctl set version="$(dpkg-deb -f "$CRAFT_PROJECT_DIR/snap/local/downtify.deb" Version)"
