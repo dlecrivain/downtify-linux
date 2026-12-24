@@ -69,10 +69,12 @@ On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windo
 | | Windows | Linux |
 |---|:---:|:---:|
 | Library, player, downloads, offline mode, playlists, lyrics, themes | ✅ | ✅ |
-| Updates from inside the app | ✅ | ❌ install the new package |
-| Media keys and system media controls | ✅ | ❌ |
-| Taskbar preview buttons | ✅ | ❌ |
-| Mini player opacity | ✅ | ❌ |
+| Media keys and system media controls, with title and cover | ✅ | ✅ |
+| Mini player opacity | ✅ | ✅ |
+| New versions are announced in the app | ✅ | ✅ |
+| Installing a new version | In one click | Download the new package |
+| Mini player always on top | ✅ | On Wayland, use the window menu (Alt+Space) |
+| Taskbar preview buttons | ✅ | ❌ no equivalent |
 | Closing the window | Hides to the tray | Quits (can be changed in Settings) |
 
 ## The window stays empty?

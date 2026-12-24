@@ -18,6 +18,10 @@ pnpm tauri build --ci --bundles deb -- --locked
 
 This builds for the machine’s native architecture. Output: `src-tauri/target/release/bundle/deb/`. `.github/workflows/linux.yml` runs the tests and the same amd64 build for every pull request, and publishes the package in Releases for every `v*` tag. To exercise the GUI and credential round-trip with an isolated loopback fixture, run `xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /absolute/path/to/downtify-desktop` with `xvfb`, `xdotool`, `dbus-x11`, `gnome-keyring`, and Python installed. The smoke test uses a throwaway desktop profile. It is not a test of live audio or of the user’s production library.
 
+## System media controls
+
+WebKitGTK publishes the browser's Media Session over MPRIS, so `src/mediaSession.ts` only describes the song and answers the buttons; there is no native code. The desktop loads the cover itself, from an address signed by the server. To see what is published while a song plays: `busctl --user list | grep mpris`.
+
 ## Troubleshooting: the window stays empty
 
 If the window opens but shows nothing and `WebKitWebProcess` uses a full CPU core, look for a font without a family name. WebKitGTK 2.52 never finishes reading such a font, in any application. This was seen on ZorinOS 18, which installs the OpenDyslexic fonts by default:
@@ -40,4 +44,4 @@ The file itself can be fine: a program with a newer fontconfig can write incompl
 
 ## Out of scope for this preview
 
-Linux system media keys/MPRIS, automatic updates, full browser-player feature parity, and a macOS installer. Windows integration and installer are unchanged. Use the distro package installer to install future Linux test builds; there is no Linux update feed yet.
+Installing updates from inside the app, taskbar preview buttons, full browser-player feature parity, and a macOS installer. Windows integration and installer are unchanged. The app announces new versions and opens the download page; the distro package installer installs them.
