@@ -19,10 +19,16 @@ description: |
   (https://github.com/henriquesebastiao/downtify). This is an unofficial Linux
   version of Downtify for Windows, mainly tested on ZorinOS.
 
-  The access key is kept in the keyring of your desktop. If pairing fails,
-  allow it once:
+  Before you pair the app, allow it once to keep its access key in the
+  keyring of your desktop:
 
       sudo snap connect downtify-desktop:password-manager-service
+
+  Then get a code on the web page of your server, in Settings, Apps, Pair a
+  phone.
+
+  New versions are installed by themselves when Downtify is closed. The music
+  folder must be inside your home folder.
 license: AGPL-3.0-only
 website: https://github.com/dlecrivain/downtify-linux
 source-code: https://github.com/dlecrivain/downtify-linux
