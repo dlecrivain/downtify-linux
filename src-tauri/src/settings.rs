@@ -76,9 +76,18 @@ impl Settings {
 
 pub fn default_music_dir() -> PathBuf {
     directories::UserDirs::new()
-        .and_then(|u| u.audio_dir().map(|p| p.to_path_buf()))
+        // A Linux desktop need not declare a music folder.
+        .map(|u| u.audio_dir().map(Path::to_path_buf).unwrap_or_else(|| u.home_dir().join("Music")))
         .unwrap_or_else(|| PathBuf::from("."))
         .join("Downtify")
+}
+
+/// The default folder would otherwise not exist before the first download.
+/// Any other one was chosen, so a missing one stays an error.
+pub fn ensure_default_music_dir(dir: &Path) {
+    if dir == default_music_dir() {
+        let _ = fs::create_dir_all(dir);
+    }
 }
 
 pub fn load(path: &Path) -> Settings {
@@ -86,7 +95,7 @@ pub fn load(path: &Path) -> Settings {
         .ok()
         .and_then(|txt| serde_json::from_str(&txt).ok())
         .unwrap_or_else(|| Settings { close_to_tray: default_close_to_tray(), ..Settings::default() });
-    if s.music_dir.is_empty() {
+    if Path::new(&s.music_dir).is_relative() {
         s.music_dir = default_music_dir().to_string_lossy().into_owned();
     }
     s

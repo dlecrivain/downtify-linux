@@ -49,6 +49,7 @@ pub fn scan(app: &AppHandle) -> Result<ScanResult, String> {
 fn run(app: &AppHandle) -> Result<ScanResult, String> {
     let state = app.state::<AppState>();
     let root = PathBuf::from(&state.settings.lock().map_err(|e| e.to_string())?.music_dir);
+    crate::settings::ensure_default_music_dir(&root);
     if !root.is_dir() {
         return Err(format!("Can't open the music folder {}", root.display()));
     }

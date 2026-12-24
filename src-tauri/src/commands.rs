@@ -313,6 +313,7 @@ pub fn set_music_dir(state: State<AppState>, path: String) -> Result<SettingsVie
 pub fn open_music_folder(app: tauri::AppHandle, state: State<AppState>) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let dir = state.settings.lock().map_err(|e| e.to_string())?.music_dir.clone();
+    settings::ensure_default_music_dir(std::path::Path::new(&dir));
     if !std::path::Path::new(&dir).is_dir() {
         return Err(format!("Can't open the music folder {dir}"));
     }
@@ -320,7 +321,7 @@ pub fn open_music_folder(app: tauri::AppHandle, state: State<AppState>) -> Resul
     // name works, commas included.
     app.opener()
         .open_path(dir, None::<&str>)
-        .map_err(|e| format!("Couldn't open File Explorer: {e}"))
+        .map_err(|e| format!("Couldn't open the music folder: {e}"))
 }
 
 /// Mark library songs already in the music folder as on this PC.
