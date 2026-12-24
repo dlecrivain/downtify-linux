@@ -27,8 +27,17 @@ wait_for() {
 }
 launch() {
     "$binary" >"$base/app.log" 2>&1 & app_pid=$!
-    window=$(timeout 20 xdotool search --sync --onlyvisible --name '^Downtify$' | awk 'NR == 1 {print; exit}')
-    test -n "$window"
+    # xdotool gives up when another window closes while it looks: ask again.
+    for i in $(seq 1 20); do
+        window=$(xdotool search --onlyvisible --name '^Downtify$' 2>/dev/null | awk 'NR == 1 {print; exit}')
+        [ -z "$window" ] || break
+        sleep 1
+    done
+    if [ -z "$window" ]; then
+        echo 'FAIL: no window' >&2
+        cat "$base/app.log" >&2
+        return 1
+    fi
     xdotool windowfocus --sync "$window"
 }
 # The first screen focuses the server field. After Check, Tab traverses

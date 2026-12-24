@@ -77,7 +77,7 @@ jobs:
       - name: Start the app, pair it with a test server and restart it
         run: |
           sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 gnome-keyring
-          xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /usr/bin/downtify-desktop
+          xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' dbus-run-session -- sh tests/smoke-linux.sh /usr/bin/downtify-desktop
       - name: Compute the checksum
         working-directory: src-tauri/target/release/bundle/deb
         run: sha256sum *.deb | tee SHA256SUMS
@@ -124,7 +124,7 @@ jobs:
           printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
           /usr/libexec/xdg-desktop-portal & sleep 3
           snap run --shell downtify-desktop -c "python3 $PWD/tests/snap_network.py"
-          xvfb-run -a bash tests/smoke-snap.sh
+          xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' bash tests/smoke-snap.sh
       - uses: actions/upload-artifact@v7
         with:
           name: downtify-snap-amd64

@@ -9,7 +9,12 @@ python3 "$here/pairing_fixture.py" >"$log/server.log" 2>&1 &
 wait_for() { for _ in $(seq 1 45); do grep -q "$1" "$log/server.log" && return; sleep 1; done; echo "missing: $1"; return 1; }
 start() {
   snap run downtify-desktop >"$log/app.log" 2>&1 &
-  window=$(timeout 60 xdotool search --sync --onlyvisible --name '^Downtify$' | head -n 1)
+  # xdotool gives up when another window closes while it looks: ask again.
+  for _ in $(seq 1 60); do
+    window=$(xdotool search --onlyvisible --name '^Downtify$' 2>/dev/null | head -n 1)
+    [ -z "$window" ] || break
+    sleep 1
+  done
   xdotool windowfocus --sync "$window"
   sleep 3
 }
