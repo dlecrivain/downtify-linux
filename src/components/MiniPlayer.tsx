@@ -10,6 +10,7 @@ import { MiniStrip } from "./MiniStrip";
 import { saveAndLike, usePendingLike } from "../saveLike";
 import { useContextMenu } from "./ContextMenu";
 import { groupStyle, useLayout } from "../layout";
+import { isLinux } from "../platform";
 import { OpacityBackgroundIcon, OpacityWindowIcon, PauseOutlineIcon, PinIcon, PlayOutlineIcon, RepeatIcon, RepeatOneIcon, ShuffleIcon, SmartShuffleIcon, shuffleLabel, VolumeIcon, NextIcon, PrevIcon } from "./Icons";
 
 interface Props {
@@ -45,6 +46,9 @@ export function MiniPlayer({ settings, online, onSettings, onRestoreFull }: Prop
   }
   useEffect(() => () => window.clearTimeout(fadeTimer.current), []);
   const bgAlpha = windowMode || hovered ? 1 : settings.mini_opacity / 100;
+  // Windows fades the whole window natively; Linux has no such call that works
+  // on Wayland, so the page itself fades over its see-through window.
+  const pageOpacity = isLinux && windowMode && !hovered ? settings.mini_opacity / 100 : undefined;
 
   // Narrower mini: keys shrink from ~520px to ~420px, then items hide one by one.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -134,7 +138,7 @@ export function MiniPlayer({ settings, online, onSettings, onRestoreFull }: Prop
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
       data-tauri-drag-region
-      style={{ "--mini-alpha": bgAlpha, "--mini-k": k } as React.CSSProperties}
+      style={{ "--mini-alpha": bgAlpha, "--mini-k": k, opacity: pageOpacity } as React.CSSProperties}
     >
       {ctx.menu}
       {strip && current && (
