@@ -1,9 +1,9 @@
 // Update state shared by the Settings dot and the About page.
 import { useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { getVersion } from "@tauri-apps/api/app";
-import { isWindows } from "./platform";
 import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { isWindows } from "./platform";
 
 export interface Release {
   tag: string;
@@ -39,10 +39,6 @@ export async function checkForUpdates() {
   if (state.checking) return;
   set({ checking: true, error: "" });
   try {
-    if (!isWindows) {
-      set({ current: await getVersion(), checkedAt: Date.now() });
-      return;
-    }
     const r = await invoke<{ current: string; newer: Release[] }>("check_updates");
     set({ current: r.current, newer: r.newer, checkedAt: Date.now() });
   } catch (e) {
@@ -53,6 +49,12 @@ export async function checkForUpdates() {
 }
 
 export async function installUpdate(release: Release) {
+  // Installing a Linux package takes the administrator's password: hand over
+  // to the download page instead of running anything from here.
+  if (!isWindows) {
+    await openUrl(release.html_url).catch((e) => set({ error: String(e) }));
+    return;
+  }
   set({ error: "", progress: { stage: "downloading", received: 0, total: release.installer_size, message: "Starting" } });
   try {
     await invoke("install_update", { release });
@@ -61,11 +63,11 @@ export async function installUpdate(release: Release) {
   }
 }
 
-if (isWindows) {
-  listen<UpdateState["progress"]>("update-progress", (e) => set({ progress: e.payload }));
-  setTimeout(checkForUpdates, 8000);
-  setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
-}
+listen<UpdateState["progress"]>("update-progress", (e) => set({ progress: e.payload }));
+
+// Check shortly after start and every six hours.
+setTimeout(checkForUpdates, 8000);
+setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
 
 export function useUpdates(): UpdateState {
   return useSyncExternalStore(

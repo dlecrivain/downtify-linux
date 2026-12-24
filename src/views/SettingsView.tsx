@@ -371,7 +371,7 @@ function About({ setError }: { setError: (s: string) => void }) {
             <h2>Downtify Desktop</h2>
             <div className="hint">Version {u.current || "…"}</div>
           </div>
-          {isWindows && <div className="about-update">
+          <div className="about-update">
             {u.progress ? (
               <div className="upd-progress" title={u.progress.message}>
                 <div className="upd-bar">
@@ -383,7 +383,7 @@ function About({ setError }: { setError: (s: string) => void }) {
                 </small>
               </div>
             ) : latest ? (
-              <button className="primary" onClick={() => installUpdate(latest)} title={`Download ${latest.installer_name} (${fmtMb(latest.installer_size)}), check it against GitHub's checksum, install and restart`}>
+              <button className="primary" onClick={() => installUpdate(latest)} title={isWindows ? `Download ${latest.installer_name} (${fmtMb(latest.installer_size)}), check it against GitHub's checksum, install and restart` : "Open the download page"}>
                 Update to {latest.version}
               </button>
             ) : (
@@ -392,11 +392,14 @@ function About({ setError }: { setError: (s: string) => void }) {
             <button className="ghost small" onClick={checkForUpdates} disabled={u.checking || !!u.progress}>
               Check again
             </button>
-          </div>}
+          </div>
         </div>
         {latest && !u.progress && (
           <p className="hint" style={{ marginTop: 10 }}>
-            The update downloads from GitHub, is checked against the checksum GitHub publishes for it, installs silently and restarts Downtify. Your settings, library and downloads stay.
+            {isWindows
+              ? "The update downloads from GitHub, is checked against the checksum GitHub publishes for it, installs silently and restarts Downtify."
+              : "This opens the download page. Install the new package over this one, then restart Downtify."}{" "}
+            Your settings, library and downloads stay.
           </p>
         )}
       </section>

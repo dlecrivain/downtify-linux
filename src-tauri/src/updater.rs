@@ -10,7 +10,15 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
 use tokio::io::AsyncWriteExt;
 
+/// Each system follows the repository that publishes its package.
+#[cfg(windows)]
 pub const REPO: &str = "mrcool5556/downtify-windows";
+#[cfg(not(windows))]
+pub const REPO: &str = "dlecrivain/downtify-linux";
+#[cfg(windows)]
+const PACKAGE_SUFFIX: &str = "-setup.exe";
+#[cfg(not(windows))]
+const PACKAGE_SUFFIX: &str = "_amd64.deb";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Release {
@@ -50,8 +58,11 @@ fn http() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-pub async fn check() -> Result<UpdateCheck, String> {
-    let current = env!("CARGO_PKG_VERSION").to_string();
+pub async fn check(current: String) -> Result<UpdateCheck, String> {
+    // The Snap Store updates its own package.
+    if std::env::var_os("SNAP").is_some() {
+        return Ok(UpdateCheck { current, newer: Vec::new() });
+    }
     let client = http()?;
     let resp = client
         .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=30"))
@@ -77,7 +88,7 @@ pub async fn check() -> Result<UpdateCheck, String> {
                 .get("assets")?
                 .as_array()?
                 .iter()
-                .find(|a| a.get("name").and_then(|n| n.as_str()).map(|n| n.ends_with("-setup.exe")).unwrap_or(false))?;
+                .find(|a| a.get("name").and_then(|n| n.as_str()).map(|n| n.ends_with(PACKAGE_SUFFIX)).unwrap_or(false))?;
             Some(Release {
                 tag,
                 version,
@@ -225,4 +236,17 @@ pub async fn install(app: AppHandle, release: Release) -> Result<(), String> {
     tokio::time::sleep(std::time::Duration::from_millis(400)).await;
     app.exit(0);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_version;
+
+    #[test]
+    fn linux_package_numbers_sort_after_the_version_they_are_based_on() {
+        assert!(parse_version("v0.6.7-1") > parse_version("0.6.7"));
+        assert!(parse_version("0.6.7-2") > parse_version("0.6.7-1"));
+        assert!(parse_version("0.6.7-10") > parse_version("0.6.7-9"));
+        assert!(parse_version("0.6.8-1") > parse_version("0.6.7-10"));
+    }
 }

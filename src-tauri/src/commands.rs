@@ -1338,11 +1338,8 @@ pub fn window_opacity_now(app: tauri::AppHandle, percent: u8) {
 // ── In-app updates (GitHub releases + checksum) ─────────────────────────
 
 #[tauri::command]
-pub async fn check_updates() -> Result<crate::updater::UpdateCheck, String> {
-    if !cfg!(windows) {
-        return Err("Use your package manager to update Downtify on Linux".into());
-    }
-    crate::updater::check().await
+pub async fn check_updates(app: tauri::AppHandle) -> Result<crate::updater::UpdateCheck, String> {
+    crate::updater::check(app.package_info().version.to_string()).await
 }
 
 #[tauri::command]
