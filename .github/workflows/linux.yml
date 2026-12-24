@@ -2,13 +2,14 @@ name: Linux app
 
 # Pull requests and main: tests and packages to try.
 # Tags like v0.6.7-1: the same, then the Debian package is published in
-# Releases and the snap in the Snap Store.
+# Releases and the snap in the Snap Store. Tags like snap-0.6.7-1-r2 only send
+# the snap again, for a fix that concerns nothing else.
 on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'snap-*']
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
 
@@ -58,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check that the tag matches the version of the app
-        if: github.ref_type == 'tag'
+        if: startsWith(github.ref, 'refs/tags/v')
         run: test "$GITHUB_REF_NAME" = "v$(jq -r .version src-tauri/tauri.linux.conf.json)"
       - uses: actions/setup-node@v7
         with:
@@ -127,7 +128,7 @@ jobs:
 
   release:
     name: Publish the release
-    if: github.ref_type == 'tag'
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [tests, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

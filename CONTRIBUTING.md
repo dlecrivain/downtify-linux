@@ -42,4 +42,4 @@ The version is the one of the original app plus a Linux number: `0.6.7-1`, then 
    git push origin v0.6.7-2
    ```
 
-GitHub builds the packages, publishes the Debian one in [Releases](https://github.com/dlecrivain/downtify-linux/releases) and sends the snap to the `edge` channel of the Snap Store. If the tests fail, nothing is published. Once the snap has been tried, `snapcraft release downtify-desktop <revision> stable` makes it public.
+GitHub builds the packages, publishes the Debian one in [Releases](https://github.com/dlecrivain/downtify-linux/releases) and sends the snap to the `edge` channel of the Snap Store. If the tests fail, nothing is published. To send only the snap again, use a tag like `snap-0.6.7-2-r2`. Once the snap has been tried, `snapcraft release downtify-desktop <revision> stable` makes it public.
