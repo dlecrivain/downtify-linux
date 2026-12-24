@@ -413,7 +413,7 @@ function About({ setError }: { setError: (s: string) => void }) {
               : u.method === "package"
                 ? "The update downloads from GitHub and is checked against the checksum GitHub publishes for it. Your system asks for your password to install it, then Downtify restarts."
                 : u.method === "snap"
-                  ? "Snap installs it by itself within a few hours, once Downtify is closed: choose Quit in the menu of the tray icon. To have it now, quit Downtify and run this command in a terminal."
+                  ? "Snap installs it by itself within a few hours, once Downtify is closed. To have it now, close Downtify and run this command in a terminal."
                   : "This opens the download page. Install the new package over this one, then restart Downtify."}{" "}
             Your settings, library and downloads stay.
           </p>
