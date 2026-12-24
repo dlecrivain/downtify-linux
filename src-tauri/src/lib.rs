@@ -2,6 +2,8 @@ mod commands;
 mod db;
 mod downloads;
 mod media;
+#[cfg(target_os = "linux")]
+mod one_copy;
 mod scan;
 mod server;
 mod settings;
@@ -33,6 +35,8 @@ pub struct AppState {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    let Ok(mut next_copies) = one_copy::claim() else { return };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -62,7 +66,7 @@ pub fn run() {
                 }
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_data_dir()?;
             let settings_path = config_dir.join("settings.json");
@@ -98,6 +102,10 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             if let Err(e) = sound::start(app.handle()) {
                 eprintln!("downloaded songs unavailable: {e}");
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(listener) = next_copies.take() {
+                one_copy::listen(app.handle(), listener);
             }
             commands::verify_local_files(app.handle());
             {
