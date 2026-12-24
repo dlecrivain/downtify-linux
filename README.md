@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Made_for-Linux-1ed760?logo=linux&logoColor=white" alt="Made for Linux">
   <img src="https://img.shields.io/badge/Tested_on-ZorinOS_18-15a6f0?logo=zorin&logoColor=white" alt="Tested on ZorinOS 18">
-  <img src="https://img.shields.io/badge/Package-.deb-a81d33?logo=debian&logoColor=white" alt="Debian package">
+  <a href="https://github.com/dlecrivain/downtify-linux/releases/latest"><img src="https://img.shields.io/github/v/release/dlecrivain/downtify-linux?label=Download&color=a81d33&logo=debian&logoColor=white" alt="Download the latest Debian package"></a>
   <img src="https://img.shields.io/badge/Built_with-Tauri_2-24c8db?logo=tauri&logoColor=white" alt="Built with Tauri 2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
@@ -46,31 +46,16 @@
 
 ## Install
 
-There is no ready-made download yet: you build the package, then install it.
+1. Download the `.deb` file from the [latest release](https://github.com/dlecrivain/downtify-linux/releases/latest).
+2. Install it, from the folder where you saved it:
 
-**1. Install the tools.** You need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 24+ and [pnpm](https://pnpm.io/installation) 10, plus these libraries:
+   ```bash
+   sudo apt install ./Downtify_*_amd64.deb
+   ```
 
-```bash
-sudo apt install git build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
-  libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev
-```
+To update, do the same with the new file. To remove the app: `sudo apt remove downtify`. Your music and settings stay.
 
-**2. Build the package.**
-
-```bash
-git clone -b linux https://github.com/dlecrivain/downtify-linux.git
-cd downtify-linux
-pnpm install --frozen-lockfile
-pnpm tauri build --bundles deb
-```
-
-**3. Install it.**
-
-```bash
-sudo apt install ./src-tauri/target/release/bundle/deb/Downtify_*.deb
-```
-
-To remove it: `sudo apt remove downtify`. Your music and settings stay.
+On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windows/releases/latest).
 
 ## Connect to your server
 
@@ -104,9 +89,25 @@ If the window shows nothing and `WebKitWebProcess` uses a full CPU core, a font 
 | Downloaded music | `Downtify` inside your Music folder (can be changed) |
 | Access key | Your desktop keyring |
 
-## Development
+## Build it yourself
 
-`pnpm tauri dev` starts the app with live reload. The interface is in `src/` (React), the native part in `src-tauri/src/` (Rust). Tests, packaging and Linux details are in [docs/linux.md](docs/linux.md).
+You need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 24+ and [pnpm](https://pnpm.io/installation) 10, plus these libraries:
+
+```bash
+sudo apt install git build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
+  libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev
+
+git clone https://github.com/dlecrivain/downtify-linux.git
+cd downtify-linux
+pnpm install --frozen-lockfile
+pnpm tauri build --bundles deb
+```
+
+The package is then in `src-tauri/target/release/bundle/deb/`. `pnpm tauri dev` starts the app with live reload instead.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). The interface is in `src/` (React), the native part in `src-tauri/src/` (Rust), and the Linux details in [docs/linux.md](docs/linux.md).
 
 ## Credits
 

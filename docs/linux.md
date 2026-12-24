@@ -4,7 +4,7 @@ Linux preview based on the `mrcool5556/downtify-windows` desktop client (base re
 
 ## Install and pair
 
-On Debian-family systems, install the single `.deb` built for your architecture. For the `0.6.7` Intel/AMD build, run `sudo apt install ./Downtify_0.6.7_amd64.deb` from its download folder. Include `./` so APT reads the local file. Launch Downtify from the app menu, enter your server URL, select **Check**, then enter the one-time code from the server’s **Settings → Apps → Pair a phone**. Linux stores credentials in the system Secret Service. If pairing reports a keyring error, unlock or enable that service in your desktop session before requesting a new code. Uninstall with `sudo apt remove downtify`; this does not remove your library or app data.
+On Debian-family systems, download the Intel/AMD `.deb` from [Releases](https://github.com/dlecrivain/downtify-linux/releases/latest) and run `sudo apt install ./Downtify_*_amd64.deb` from its download folder. Include `./` so APT reads the local file. Launch Downtify from the app menu, enter your server URL, select **Check**, then enter the one-time code from the server’s **Settings → Apps → Pair a phone**. Linux stores credentials in the system Secret Service. If pairing reports a keyring error, unlock or enable that service in your desktop session before requesting a new code. Uninstall with `sudo apt remove downtify`; this does not remove your library or app data.
 
 ## Build and test
 
@@ -12,11 +12,11 @@ Use an environment with Rust stable, Node 24+, pnpm 10, and `libwebkit2gtk-4.1-d
 
 ```sh
 pnpm install --frozen-lockfile
-node --test tests/platform.test.mjs
+node --test tests/*.test.mjs
 pnpm tauri build --ci --bundles deb -- --locked
 ```
 
-This builds for the machine’s native architecture. Output: `src-tauri/target/release/bundle/deb/`. `.github/workflows/linux.yml` defines an amd64 build, not a published release. To exercise the GUI and credential round-trip with an isolated loopback fixture, run `xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /absolute/path/to/downtify-desktop` with `xvfb`, `xdotool`, `dbus-x11`, `gnome-keyring`, and Python installed. The smoke test uses a throwaway desktop profile. It is not a test of live audio or of the user’s production library.
+This builds for the machine’s native architecture. Output: `src-tauri/target/release/bundle/deb/`. `.github/workflows/linux.yml` runs the tests and the same amd64 build for every pull request, and publishes the package in Releases for every `v*` tag. To exercise the GUI and credential round-trip with an isolated loopback fixture, run `xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /absolute/path/to/downtify-desktop` with `xvfb`, `xdotool`, `dbus-x11`, `gnome-keyring`, and Python installed. The smoke test uses a throwaway desktop profile. It is not a test of live audio or of the user’s production library.
 
 ## Troubleshooting: the window stays empty
 
