@@ -104,11 +104,13 @@ export function MiniPlayer({ settings, online, onSettings, onRestoreFull }: Prop
   const upcoming = p.order.slice(p.cursor + 1, p.cursor + 101).map((qi) => ({ qi, t: p.queue[qi] }));
   const pct = p.duration ? (p.position / p.duration) * 100 : 0;
   // The drawer is open whenever the window is taller than the bar.
-  const MINI_BAR = 102;
+  const MINI_BAR = 108;
   const [winH, setWinH] = useState(window.innerHeight);
   useEffect(() => {
     const on = () => setWinH(window.innerHeight);
     window.addEventListener("resize", on);
+    // The window may have shrunk to the mini before this was listening.
+    on();
     return () => window.removeEventListener("resize", on);
   }, []);
   const expanded = winH > MINI_BAR + 30;

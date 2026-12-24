@@ -8,7 +8,7 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewWindow};
 use crate::settings::{self, Settings};
 use crate::AppState;
 
-pub const MINI_HEIGHT: f64 = 102.0;
+pub const MINI_HEIGHT: f64 = 108.0;
 pub const MINI_DRAWER: f64 = 168.0;
 /// The drawer can be dragged open up to this total height.
 pub const MINI_MAX_HEIGHT: f64 = 900.0;

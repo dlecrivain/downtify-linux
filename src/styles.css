@@ -2543,7 +2543,7 @@ html[data-mini] #root {
   background: transparent;
 }
 
-/* Mini: tighter vertical rhythm (window is 102px closed) */
+/* Mini: tighter vertical rhythm (window is 108px closed) */
 .mini-main {
   height: 84px;
   padding: 4px 0 0 10px;
