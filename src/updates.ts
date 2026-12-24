@@ -22,14 +22,19 @@ export interface Release {
 
 export interface UpdateState {
   current: string;
+  /** How this copy is updated: by its installer (Windows), by the system's
+   *  package manager, by snapd alone, or by hand from the download page. */
+  method: "installer" | "package" | "snap" | "page";
   newer: Release[];
   checking: boolean;
   checkedAt: number;
   error: string;
+  /** The last installation did not work: offer the download page. */
+  failed: boolean;
   progress: { stage: string; received: number; total: number; message: string } | null;
 }
 
-let state: UpdateState = { current: "", newer: [], checking: false, checkedAt: 0, error: "", progress: null };
+let state: UpdateState = { current: "", method: isWindows ? "installer" : "page", newer: [], checking: false, checkedAt: 0, error: "", failed: false, progress: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<UpdateState>) {
   state = { ...state, ...patch };
@@ -40,8 +45,8 @@ export async function checkForUpdates() {
   if (state.checking) return;
   set({ checking: true, error: "" });
   try {
-    const r = await invoke<{ current: string; newer: Release[] }>("check_updates");
-    set({ current: r.current, newer: r.newer, checkedAt: Date.now() });
+    const r = await invoke<Pick<UpdateState, "current" | "method" | "newer">>("check_updates");
+    set({ ...r, checkedAt: Date.now() });
   } catch (e) {
     set({ error: String(e) });
   } finally {
@@ -49,18 +54,17 @@ export async function checkForUpdates() {
   }
 }
 
+export async function openDownloadPage(release: Release) {
+  await openUrl(release.html_url).catch((e) => set({ error: String(e) }));
+}
+
 export async function installUpdate(release: Release) {
-  // Installing a Linux package takes the administrator's password: hand over
-  // to the download page instead of running anything from here.
-  if (!isWindows) {
-    await openUrl(release.html_url).catch((e) => set({ error: String(e) }));
-    return;
-  }
-  set({ error: "", progress: { stage: "downloading", received: 0, total: release.installer_size, message: "Starting" } });
+  if (state.method === "page") return openDownloadPage(release);
+  set({ error: "", failed: false, progress: { stage: "downloading", received: 0, total: release.installer_size, message: "Starting" } });
   try {
     await invoke("install_update", { release });
   } catch (e) {
-    set({ error: String(e), progress: null });
+    set({ error: String(e), failed: true, progress: null });
   }
 }
 

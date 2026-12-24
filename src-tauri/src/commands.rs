@@ -1369,9 +1369,6 @@ pub async fn check_updates(app: tauri::AppHandle) -> Result<crate::updater::Upda
 
 #[tauri::command]
 pub async fn install_update(app: tauri::AppHandle, release: Value) -> Result<(), String> {
-    if !cfg!(windows) {
-        return Err("Use your package manager to update Downtify on Linux".into());
-    }
     let r: crate::updater::Release = serde_json::from_value(release).map_err(|e| e.to_string())?;
     crate::updater::install(app, r).await
 }

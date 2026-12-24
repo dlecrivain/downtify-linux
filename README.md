@@ -53,7 +53,7 @@
    sudo apt install ./Downtify_*_amd64.deb
    ```
 
-To update, do the same with the new file. To remove the app: `sudo apt remove downtify`. Your music and settings stay.
+To update, open **Settings → About** and press **Update**: the app downloads the new version, checks it, asks for your password and restarts. To remove the app: `sudo apt remove downtify`. Your music and settings stay.
 
 On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windows/releases/latest).
 
@@ -72,7 +72,7 @@ On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windo
 | Media keys and system media controls, with title and cover | ✅ | ✅ |
 | Mini player opacity | ✅ | ✅ |
 | New versions are announced in the app | ✅ | ✅ |
-| Installing a new version | In one click | Download the new package |
+| Installing a new version | In one click | In one click and your password |
 | Mini player always on top | ✅ | On Wayland, use the window menu (Alt+Space) |
 | Taskbar preview buttons | ✅ | ❌ no equivalent |
 | Closing the window | Hides to the tray | Quits (can be changed in Settings) |

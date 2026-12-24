@@ -4,6 +4,8 @@ mod downloads;
 mod media;
 #[cfg(target_os = "linux")]
 mod one_copy;
+#[cfg(not(windows))]
+mod package;
 mod scan;
 mod server;
 mod settings;

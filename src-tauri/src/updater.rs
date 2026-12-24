@@ -2,11 +2,14 @@
 //! newer than this build (with their notes), download the installer,
 //! check it against the SHA-256 digest GitHub publishes for the asset,
 //! run it silently and start the new version. No signing key to keep.
+//! What differs on Linux is in package.rs.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
+#[cfg(not(windows))]
+use tauri::Manager;
 use tauri::{AppHandle, Emitter};
 use tokio::io::AsyncWriteExt;
 
@@ -39,6 +42,8 @@ pub struct Release {
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateCheck {
     pub current: String,
+    /// `installer` on Windows; on Linux see package.rs.
+    pub method: &'static str,
     /// Newer than the running build, newest first.
     pub newer: Vec<Release>,
 }
@@ -53,19 +58,36 @@ fn parse_version(s: &str) -> Vec<u64> {
 fn http() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent(concat!("DowntifyDesktop/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(20))
+        // Per read: a slow connection may take its time to download a package.
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .read_timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())
 }
 
-pub async fn check(current: String) -> Result<UpdateCheck, String> {
-    // The Snap Store updates its own package.
-    if std::env::var_os("SNAP").is_some() {
-        return Ok(UpdateCheck { current, newer: Vec::new() });
+fn releases_url() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(url) = std::env::var("DOWNTIFY_UPDATE_URL") {
+        return url;
     }
+    format!("https://api.github.com/repos/{REPO}/releases?per_page=30")
+}
+
+pub async fn check(current: String) -> Result<UpdateCheck, String> {
     let client = http()?;
+    #[cfg(windows)]
+    let (method, limit) = ("installer", None::<Vec<u64>>);
+    // A snap only gets what its channel in the Snap Store has.
+    #[cfg(not(windows))]
+    let (method, limit) = match crate::package::method() {
+        "snap" => match crate::package::store_version(&client).await? {
+            Some(v) => ("snap", Some(parse_version(&v))),
+            None => return Ok(UpdateCheck { current, method: "snap", newer: Vec::new() }),
+        },
+        method => (method, None),
+    };
     let resp = client
-        .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=30"))
+        .get(releases_url())
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
@@ -81,7 +103,8 @@ pub async fn check(current: String) -> Result<UpdateCheck, String> {
         .filter_map(|r| {
             let tag = r.get("tag_name")?.as_str()?.to_string();
             let version = tag.trim_start_matches('v').to_string();
-            if parse_version(&version) <= cur {
+            let v = parse_version(&version);
+            if v <= cur || limit.as_ref().is_some_and(|l| v > *l) {
                 return None;
             }
             let asset = r
@@ -105,7 +128,7 @@ pub async fn check(current: String) -> Result<UpdateCheck, String> {
         })
         .collect();
     newer.sort_by(|a, b| parse_version(&b.version).cmp(&parse_version(&a.version)));
-    Ok(UpdateCheck { current, newer })
+    Ok(UpdateCheck { current, method, newer })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -124,6 +147,7 @@ fn emit(app: &AppHandle, stage: &str, received: u64, total: u64, message: &str) 
 }
 
 /// PowerShell's -EncodedCommand form: base64 of the script as UTF-16LE (no quoting to get wrong).
+#[cfg(windows)]
 fn encode_ps(script: &str) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let bytes: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
@@ -143,6 +167,7 @@ fn encode_ps(script: &str) -> String {
 /// it: the helper must not, since it runs the installer after we quit.
 /// First ask for a breakaway from the job; if the job forbids that, have
 /// Windows' own process service (WMI) start it, which is outside any job of ours.
+#[cfg(windows)]
 fn start_outside_job(script: &str) -> Result<(), String> {
     let encoded = encode_ps(script);
     let args = ["-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &encoded];
@@ -188,7 +213,11 @@ pub async fn install(app: AppHandle, release: Release) -> Result<(), String> {
         .map(|h| h.to_lowercase())
         .ok_or("GitHub has no checksum for this installer, so it won't be run")?;
 
+    #[cfg(windows)]
     let dir: PathBuf = std::env::temp_dir().join("downtify-update");
+    // The package is installed as root: keep it where no other user can swap it.
+    #[cfg(not(windows))]
+    let dir: PathBuf = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("update");
     tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
     let path = dir.join(&release.installer_name);
 
@@ -221,7 +250,25 @@ pub async fn install(app: AppHandle, release: Release) -> Result<(), String> {
         return Err("The download doesn't match GitHub's checksum, so it wasn't installed".into());
     }
 
-    emit(&app, "installing", total, total, "Installing");
+    #[cfg(not(windows))]
+    {
+        emit(&app, "installing", total, total, "Installing: your system asks for your password");
+        let done = crate::package::install(&path).await;
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+        done?;
+        crate::package::start_after_exit()?;
+    }
+    #[cfg(windows)]
+    hand_over(&app, &path, total)?;
+    emit(&app, "restarting", total, total, "Restarting");
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    app.exit(0);
+    Ok(())
+}
+
+#[cfg(windows)]
+fn hand_over(app: &AppHandle, path: &std::path::Path, total: u64) -> Result<(), String> {
+    emit(app, "installing", total, total, "Installing");
     // Hand off to a hidden PowerShell: wait for us to exit, run the installer
     // silently, then start the (updated) app at the same path.
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -231,11 +278,7 @@ pub async fn install(app: AppHandle, release: Release) -> Result<(), String> {
         path.to_string_lossy().replace('\'', "''"),
         exe.to_string_lossy().replace('\'', "''"),
     );
-    start_outside_job(&script)?;
-    emit(&app, "restarting", total, total, "Restarting");
-    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-    app.exit(0);
-    Ok(())
+    start_outside_job(&script)
 }
 
 #[cfg(test)]

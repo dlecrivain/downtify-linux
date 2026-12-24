@@ -8,7 +8,8 @@ import { ThemePage } from "./ThemePage";
 import { lookDraft, useLookDraft } from "../lookDraft";
 import { downloadsApi } from "../downloads";
 import { usePlayer } from "../player/usePlayer";
-import { checkForUpdates, fmtMb, installUpdate, useUpdates } from "../updates";
+import { checkForUpdates, fmtMb, installUpdate, openDownloadPage, useUpdates } from "../updates";
+import { CommandLine } from "../components/CommandLine";
 import { isLinux, isWindows, sourceUrl } from "../platform";
 
 interface Props {
@@ -366,8 +367,8 @@ function About({ setError }: { setError: (s: string) => void }) {
     if (!u.checkedAt) checkForUpdates();
   }, []);
   useEffect(() => {
-    if (u.error) setError(u.error);
-  }, [u.error, setError]);
+    if (u.error && !u.failed) setError(u.error);
+  }, [u.error, u.failed, setError]);
   const pct = u.progress && u.progress.total > 0 ? Math.round((u.progress.received / u.progress.total) * 100) : 0;
   return (
     <>
@@ -391,8 +392,10 @@ function About({ setError }: { setError: (s: string) => void }) {
                   {u.progress.stage === "downloading" && u.progress.total ? ` ${fmtMb(u.progress.received)} / ${fmtMb(u.progress.total)}` : ""}
                 </small>
               </div>
+            ) : latest && u.method === "snap" ? (
+              <span className="pill">{latest.version} is available</span>
             ) : latest ? (
-              <button className="primary" onClick={() => installUpdate(latest)} title={isWindows ? `Download ${latest.installer_name} (${fmtMb(latest.installer_size)}), check it against GitHub's checksum, install and restart` : "Open the download page"}>
+              <button className="primary" onClick={() => installUpdate(latest)} title={u.method === "page" ? "Open the download page" : `Download ${latest.installer_name} (${fmtMb(latest.installer_size)}), check it against GitHub's checksum, install and restart`}>
                 Update to {latest.version}
               </button>
             ) : (
@@ -405,11 +408,24 @@ function About({ setError }: { setError: (s: string) => void }) {
         </div>
         {latest && !u.progress && (
           <p className="hint" style={{ marginTop: 10 }}>
-            {isWindows
+            {u.method === "installer"
               ? "The update downloads from GitHub, is checked against the checksum GitHub publishes for it, installs silently and restarts Downtify."
-              : "This opens the download page. Install the new package over this one, then restart Downtify."}{" "}
+              : u.method === "package"
+                ? "The update downloads from GitHub and is checked against the checksum GitHub publishes for it. Your system asks for your password to install it, then Downtify restarts."
+                : u.method === "snap"
+                  ? "Snap installs it by itself within a few hours, once Downtify is closed: choose Quit in the menu of the tray icon. To have it now, quit Downtify and run this command in a terminal."
+                  : "This opens the download page. Install the new package over this one, then restart Downtify."}{" "}
             Your settings, library and downloads stay.
           </p>
+        )}
+        {latest && u.method === "snap" && <CommandLine text="sudo snap refresh downtify-desktop" />}
+        {latest && u.failed && !u.progress && (
+          <>
+            {u.error && <div className="error">{u.error}</div>}
+            <button className="ghost small" style={{ marginTop: 10 }} onClick={() => openDownloadPage(latest)}>
+              Open the download page
+            </button>
+          </>
         )}
       </section>
 
