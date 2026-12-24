@@ -1,10 +1,10 @@
 # Downtify Desktop on Linux
 
-Linux preview based on the `mrcool5556/downtify-windows` desktop client (base `4397319`, AGPL-3.0). This is a Tauri/Rust **client** for an existing Downtify server, not a new server. No Electron, no server-side changes, and no server address or pairing data baked in. Fresh Linux installs use Downtify’s black-and-green theme. Saved theme choices are preserved; select **Settings → Theme → Downtify** to switch back.
+Linux preview based on the `mrcool5556/downtify-windows` desktop client (base release 0.6.7, `2cdf220`, AGPL-3.0). This is a Tauri/Rust **client** for an existing Downtify server, not a new server. No Electron, no server-side changes, and no server address or pairing data baked in. Fresh Linux installs use Downtify’s black-and-green theme. Saved theme choices are preserved; select **Settings → Theme → Downtify** to switch back.
 
 ## Install and pair
 
-On Debian-family systems, install the single `.deb` built for your architecture. For the `0.5.3-1modern2` Intel/AMD build, run `sudo apt install ./Downtify_0.5.3-1modern2_amd64.deb` from its download folder. Include `./` so APT reads the local file. Launch Downtify from the app menu, enter your server URL, select **Check**, then enter the one-time code from the server’s **Settings → Apps → Pair a phone**. Linux stores credentials in the system Secret Service. If pairing reports a keyring error, unlock or enable that service in your desktop session before requesting a new code. Uninstall with `sudo apt remove downtify`; this does not remove your library or app data.
+On Debian-family systems, install the single `.deb` built for your architecture. For the `0.6.7` Intel/AMD build, run `sudo apt install ./Downtify_0.6.7_amd64.deb` from its download folder. Include `./` so APT reads the local file. Launch Downtify from the app menu, enter your server URL, select **Check**, then enter the one-time code from the server’s **Settings → Apps → Pair a phone**. Linux stores credentials in the system Secret Service. If pairing reports a keyring error, unlock or enable that service in your desktop session before requesting a new code. Uninstall with `sudo apt remove downtify`; this does not remove your library or app data.
 
 ## Build and test
 
@@ -17,6 +17,26 @@ pnpm tauri build --ci --bundles deb -- --locked
 ```
 
 This builds for the machine’s native architecture. Output: `src-tauri/target/release/bundle/deb/`. `.github/workflows/linux.yml` defines an amd64 build, not a published release. To exercise the GUI and credential round-trip with an isolated loopback fixture, run `xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /absolute/path/to/downtify-desktop` with `xvfb`, `xdotool`, `dbus-x11`, `gnome-keyring`, and Python installed. The smoke test uses a throwaway desktop profile. It is not a test of live audio or of the user’s production library.
+
+## Troubleshooting: the window stays empty
+
+If the window opens but shows nothing and `WebKitWebProcess` uses a full CPU core, look for a font without a family name. WebKitGTK 2.52 never finishes reading such a font, in any application:
+
+```sh
+fc-list --format '%{file}|%{family}\n' | awk -F'|' '$2 == ""'
+```
+
+The file itself can be fine: a program with a newer fontconfig can write incomplete entries for WOFF files to `~/.cache/fontconfig`. Exclude the listed files with a rule in `~/.config/fontconfig/conf.d/10-reject-fonts.conf`, then start Downtify again:
+
+```xml
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <selectfont>
+    <rejectfont><glob>/usr/share/fonts/woff/opendyslexic/*</glob></rejectfont>
+  </selectfont>
+</fontconfig>
+```
 
 ## Out of scope for this preview
 
