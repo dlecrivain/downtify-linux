@@ -23,36 +23,15 @@ jobs:
           sudo snap install snapcraft --classic
           sudo snapcraft pack --destructive-mode
           sudo chown "$USER" downtify-desktop_*.snap
-      - name: Install the snap
+      - name: Network settings, before and after
         run: |
-          sudo snap install --dangerous ./downtify-desktop_*.snap
-          snap connections downtify-desktop
-          sudo snap connect downtify-desktop:password-manager-service
-          sudo snap connect downtify-desktop:audio-playback || true
-          ls -l *.snap
-      - name: Pair the snap with a test server
-        run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 gnome-keyring dbus-user-session
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus-x11 dbus-user-session xdg-desktop-portal xdg-desktop-portal-gtk
           sudo loginctl enable-linger "$USER"; sleep 3
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
-          printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
-          xvfb-run -a bash tests/smoke-snap.sh > smoke.log 2>&1 && r=0 || r=1
-          cat smoke.log; tail -n 9 smoke.log | while read -r l; do echo "::notice title=smoke::${l:0:300}"; done
+          check() { timeout 60 snap run --shell downtify-desktop -c "python3 $PWD/tests/snap_network.py" > out.log 2>&1 && r=0 || r=$?; cat out.log; echo "::notice title=$1::exit $r $(tail -n 1 out.log | cut -c1-300)"; }
+          sudo snap install downtify-desktop --edge
+          check before
+          sudo snap install --dangerous ./downtify-desktop_*.snap
+          echo "::notice title=plug::$(snap connections downtify-desktop | grep network-status)"
+          check after
           exit $r
-      - name: Media controls
-        if: always()
-        run: |
-          sudo apt-get install -y --no-install-recommends pulseaudio python3-gi python3-pil
-          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
-          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink" || true
-          xvfb-run -a bash draft/media.sh > media.log 2>&1 || true
-          while read -r l; do echo "::notice title=media::${l:0:380}"; done < <(grep -E "\||tracks|tray|mpris|Failed|rror" media.log | tail -n 9; ls -lh *.snap)
-      - name: What the confinement refused
-        if: always()
-        run: |
-          sudo journalctl --no-pager | grep -i 'apparmor="DENIED"' | grep downtify | sed -E 's/.*apparmor="DENIED" //; s/(pid|comm|fsuid|ouid|peer_pid)=[^ ]+ ?//g' | sort | uniq -c | sort -rn | head -10 | while read -r l; do echo "::notice title=denied::${l:0:300}"; done
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: downtify-snap
-          path: '*.snap'
