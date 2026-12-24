@@ -32,7 +32,8 @@ until_seen() {
 }
 start
 until_seen 'GET /api/server/info HTTP/.* 200' 'http://127.0.0.1:18453'
-sleep 3
+# The code field comes once the keyring has answered.
+sleep 6
 xdotool key Tab Tab
 # The code works once: without access to the keyring it must stay unused.
 asked() { grep -c 'GET /api/server/info' "$log/server.log"; }
