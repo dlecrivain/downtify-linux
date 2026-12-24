@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { taskProgress } from "../taskProgress";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { LyricsView } from "../components/LyricsView";
 import {
   Album,
@@ -1197,7 +1196,7 @@ export function trackMenu(
     items.push({
       label: `Show in ${fileManager}`,
       onClick: () =>
-        revealItemInDir(shown.local_path!).catch(() => env.setNotice(`Couldn't open "${shown.title}" in ${fileManager}; the file may have been moved or deleted.`)),
+        api.showFile(shown.id).catch(() => env.setNotice(`Couldn't open "${shown.title}" in ${fileManager}; the file may have been moved or deleted.`)),
     });
     items.push({ label: label("Remove from this PC"), onClick: () => downloadsApi.removeLocal(tracks.filter((t) => t.local_path).map((t) => t.id)) });
   }

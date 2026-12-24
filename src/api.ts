@@ -152,6 +152,7 @@ export const api = {
   /** Mark library songs already in the music folder as on this PC. */
   scanMusicFolder: () => invoke<ScanResult>("scan_music_folder"),
   openMusicFolder: () => invoke<void>("open_music_folder"),
+  showFile: (trackId: string) => invoke<void>("show_file", { trackId }),
 };
 
 export interface ScanResult {

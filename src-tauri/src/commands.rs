@@ -324,6 +324,23 @@ pub fn open_music_folder(app: tauri::AppHandle, state: State<AppState>) -> Resul
         .map_err(|e| format!("Couldn't open the music folder: {e}"))
 }
 
+/// Show a downloaded song in the file manager.
+#[tauri::command]
+pub async fn show_file(app: tauri::AppHandle, state: State<'_, AppState>, track_id: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        db::local_path(&conn, &track_id).map(std::path::PathBuf::from).ok_or("This song isn't on this PC")?
+    };
+    let shown = app.opener().reveal_item_in_dir(&path);
+    // A snap may open a folder, but not ask the file manager to select a file.
+    #[cfg(target_os = "linux")]
+    if let (Err(_), true, Some(folder)) = (&shown, path.is_file(), path.parent()) {
+        return app.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|e| e.to_string());
+    }
+    shown.map_err(|e| e.to_string())
+}
+
 /// Mark library songs already in the music folder as on this PC.
 #[tauri::command]
 pub async fn scan_music_folder(app: tauri::AppHandle) -> Result<crate::scan::ScanResult, String> {
