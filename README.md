@@ -66,7 +66,7 @@ There are two packages of the same program. Choose one: they share the music fol
    sudo apt install ./Downtify_*_amd64.deb
    ```
 
-To update, open **Settings → About** and press **Update**: the app downloads the new version, checks it, asks for your password and restarts. Versions before 0.6.7-7 open the download page instead: install the new file like the first one.
+To update, open **Settings → About** and press **Update**: the app downloads the new version, checks it, asks for your password and restarts. Versions before 0.6.7-8 open the download page instead: install the new file like the first one.
 
 To remove the app: `sudo apt remove downtify`. Your music and settings stay.
 
