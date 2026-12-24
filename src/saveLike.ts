@@ -49,6 +49,13 @@ function requestSync() {
   window.dispatchEvent(new CustomEvent("downtify-sync-request"));
 }
 
+/** Have the server download an online song. Only then can it go to a playlist
+ *  or to this PC. */
+export async function addToLibrary(t: Track): Promise<void> {
+  await requestDownload(t.online!.song as OnlineSong);
+  requestSync();
+}
+
 /** Heart pressed on an online song. */
 export async function saveAndLike(t: Track): Promise<void> {
   if (!t.online) return;

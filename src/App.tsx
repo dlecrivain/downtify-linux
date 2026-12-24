@@ -69,6 +69,7 @@ export default function App() {
   // `quiet` (background checks) keeps any message on screen and only
   // reloads the lists when the sync changed something.
   const syncRun = useRef<Promise<void> | null>(null);
+  const lastSync = useRef(0);
   const sync = useCallback(
     (refresh = false, quiet = false): Promise<void> => {
       // A full resync asked for mid-sync runs after it; anything else shares it.
@@ -98,6 +99,7 @@ export default function App() {
         } finally {
           setSyncing(false);
           syncRun.current = null;
+          lastSync.current = Date.now();
         }
       })();
       syncRun.current = run;
@@ -354,6 +356,23 @@ export default function App() {
       clearInterval(t);
     };
   }, [sync, status?.online]);
+
+  // Songs added from the web page or another device: look for them when the
+  // window comes back to the front, and every five minutes.
+  const canSync = !!status?.online && status.paired;
+  useEffect(() => {
+    if (!canSync) return;
+    const syncAfter = (ms: number) => {
+      if (Date.now() - lastSync.current >= ms) sync(false, true);
+    };
+    const onFocus = () => syncAfter(30_000);
+    window.addEventListener("focus", onFocus);
+    const t = setInterval(() => syncAfter(5 * 60_000), 60_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(t);
+    };
+  }, [canSync, sync]);
 
   // The tray menu mirrors the player.
   useEffect(() => {

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Track, coverUrl, fmtDuration } from "../api";
 import { usePlayer } from "../player/usePlayer";
-import { OnlineSong, findInLibrary, libraryIndex, requestDownload, songArtist, toTrack, videoIdOf } from "../discover";
+import { OnlineSong, findInLibrary, libraryIndex, songArtist, toTrack, videoIdOf } from "../discover";
 import { MenuItem } from "./ContextMenu";
 import { player as playerSingleton } from "../player/store";
 import { playerApi } from "../api";
 import { likeBus } from "../likeBus";
-import { saveAndLike, usePendingLike } from "../saveLike";
+import { addToLibrary, saveAndLike, usePendingLike } from "../saveLike";
 
 /**
  * Songs from outside the library. Double-click plays (full stream for
@@ -41,7 +41,7 @@ export function OnlineList({
   async function download(i: number) {
     setRequested((r) => ({ ...r, [i]: "busy" }));
     try {
-      await requestDownload(songs[i]);
+      await addToLibrary(tracks[i]);
       setRequested((r) => ({ ...r, [i]: "done" }));
     } catch (e) {
       setRequested((r) => ({ ...r, [i]: String(e) }));
