@@ -161,10 +161,10 @@ pub async fn server_status(state: State<'_, AppState>) -> Result<ServerStatus, S
             detail: "This device was unpaired on the server".into(),
             user: Value::Null,
         }),
-        Err(ApiError::Offline) => Ok(ServerStatus {
+        Err(ApiError::Offline(detail)) => Ok(ServerStatus {
             online: false,
             paired: true,
-            detail: "Server unreachable".into(),
+            detail,
             user: Value::Null,
         }),
         Err(ApiError::Other(e)) => Ok(ServerStatus {
@@ -1214,7 +1214,7 @@ pub async fn request_download(state: State<'_, AppState>, url: String) -> Result
     // server is still downloading it (the request ran out of time).
     match res {
         Ok(v) => Ok(v),
-        Err(server::ApiError::Offline) => Ok(serde_json::json!({ "client_status": "unreachable" })),
+        Err(server::ApiError::Offline(_)) => Ok(serde_json::json!({ "client_status": "unreachable" })),
         Err(server::ApiError::Other(s)) if s == server::TIMED_OUT => Ok(serde_json::json!({ "client_status": "still_working" })),
         Err(e) => Err(e.into()),
     }

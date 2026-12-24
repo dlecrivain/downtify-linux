@@ -140,12 +140,30 @@ fn http(timeout: Duration) -> Result<reqwest::Client, String> {
 pub(crate) async fn read_error(resp: reqwest::Response) -> String {
     let status = resp.status();
     let body: Value = resp.json().await.unwrap_or(Value::Null);
+    error_text(status, &body)
+}
+
+fn error_text(status: reqwest::StatusCode, body: &Value) -> String {
     let detail = body
         .get("detail")
         .and_then(|d| d.as_str())
         .map(|s| s.to_string())
         .unwrap_or_else(|| status.canonical_reason().unwrap_or("error").to_string());
     format!("{} ({})", detail, status.as_u16())
+}
+
+/// What a failed reply means. While the server is stopped, a reverse proxy in
+/// front of it answers 502, 503 or 504 on its own, without the `detail` the
+/// server gives with its errors.
+async fn refused(resp: reqwest::Response) -> ApiError {
+    let status = resp.status();
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    let text = error_text(status, &body);
+    if matches!(status.as_u16(), 502..=504) && body.get("detail").is_none() {
+        ApiError::Offline(text)
+    } else {
+        ApiError::Other(text)
+    }
 }
 
 fn friendly_net(e: &reqwest::Error) -> String {
@@ -244,7 +262,8 @@ pub const TIMED_OUT: &str = "Still working on the server";
 pub enum ApiError {
     /// 401: the device was unpaired or the token is wrong.
     Unpaired,
-    Offline,
+    /// No answer from the server; what a proxy in front of it said, if any.
+    Offline(String),
     Other(String),
 }
 
@@ -252,7 +271,8 @@ impl From<ApiError> for String {
     fn from(e: ApiError) -> String {
         match e {
             ApiError::Unpaired => "This device is no longer paired".into(),
-            ApiError::Offline => "Server unreachable".into(),
+            ApiError::Offline(s) if s.is_empty() => "Server unreachable".into(),
+            ApiError::Offline(s) => format!("Server unreachable: {s}"),
             ApiError::Other(s) => s,
         }
     }
@@ -295,7 +315,7 @@ impl Client {
         }
         let resp = req.send().await.map_err(|e| {
             if e.is_connect() || e.is_timeout() {
-                ApiError::Offline
+                ApiError::Offline(String::new())
             } else {
                 ApiError::Other(e.to_string())
             }
@@ -304,7 +324,7 @@ impl Client {
             return Err(ApiError::Unpaired);
         }
         if !resp.status().is_success() {
-            return Err(ApiError::Other(read_error(resp).await));
+            return Err(refused(resp).await);
         }
         Ok(resp.json().await.unwrap_or(Value::Null))
     }
@@ -318,7 +338,7 @@ impl Client {
     async fn get_json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
         let resp = self.get(path).send().await.map_err(|e| {
             if e.is_connect() || e.is_timeout() {
-                ApiError::Offline
+                ApiError::Offline(String::new())
             } else {
                 ApiError::Other(e.to_string())
             }
@@ -327,7 +347,7 @@ impl Client {
             return Err(ApiError::Unpaired);
         }
         if !resp.status().is_success() {
-            return Err(ApiError::Other(read_error(resp).await));
+            return Err(refused(resp).await);
         }
         resp.json().await.map_err(|e| ApiError::Other(e.to_string()))
     }
@@ -373,7 +393,7 @@ impl Client {
                 if long && e.is_timeout() && !e.is_connect() {
                     ApiError::Other(TIMED_OUT.into())
                 } else if e.is_connect() || e.is_timeout() {
-                    ApiError::Offline
+                    ApiError::Offline(String::new())
                 } else {
                     ApiError::Other(e.to_string())
                 }
@@ -385,7 +405,8 @@ impl Client {
             return Err(ApiError::Other(TIMED_OUT.into()));
         }
         if !resp.status().is_success() {
-            return Err(ApiError::Other(read_error(resp).await));
+            // A long job may have started before the proxy gave up on it.
+            return Err(if long { ApiError::Other(read_error(resp).await) } else { refused(resp).await });
         }
         Ok(resp.json().await.unwrap_or(Value::Null))
     }
