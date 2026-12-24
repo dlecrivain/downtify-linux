@@ -1,6 +1,6 @@
 # Downtify Desktop on Linux
 
-Linux preview based on the `mrcool5556/downtify-windows` desktop client (base release 0.6.7, `2cdf220`, AGPL-3.0). This is a Tauri/Rust **client** for an existing Downtify server, not a new server. No Electron, no server-side changes, and no server address or pairing data baked in. Fresh Linux installs use Downtify’s black-and-green theme. Saved theme choices are preserved; select **Settings → Theme → Downtify** to switch back.
+Linux preview based on the `mrcool5556/downtify-windows` desktop client (base release 0.6.7, `2cdf220`, AGPL-3.0). This is a Tauri/Rust **client** for an existing Downtify server, not a new server. No Electron, no server-side changes, and no server address or pairing data baked in. The main test system is ZorinOS 18 (Ubuntu 24.04 base, GNOME on Wayland). Fresh Linux installs use Downtify’s black-and-green theme. Saved theme choices are preserved; select **Settings → Theme → Downtify** to switch back.
 
 ## Install and pair
 
@@ -20,7 +20,7 @@ This builds for the machine’s native architecture. Output: `src-tauri/target/r
 
 ## Troubleshooting: the window stays empty
 
-If the window opens but shows nothing and `WebKitWebProcess` uses a full CPU core, look for a font without a family name. WebKitGTK 2.52 never finishes reading such a font, in any application:
+If the window opens but shows nothing and `WebKitWebProcess` uses a full CPU core, look for a font without a family name. WebKitGTK 2.52 never finishes reading such a font, in any application. This was seen on ZorinOS 18, which installs the OpenDyslexic fonts by default:
 
 ```sh
 fc-list --format '%{file}|%{family}\n' | awk -F'|' '$2 == ""'
