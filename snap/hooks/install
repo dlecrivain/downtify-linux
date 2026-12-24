@@ -1,0 +1,4 @@
+#!/bin/sh
+# The folder behind /var/tmp (see layout in snapcraft.yaml), usable by every user like the real one
+mkdir -p "$SNAP_COMMON/tmp"
+chmod 1777 "$SNAP_COMMON/tmp"

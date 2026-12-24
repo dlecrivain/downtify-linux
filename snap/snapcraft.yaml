@@ -37,8 +37,7 @@ platforms:
 layout:
   # WebKitGTK buffers the song being played in /var/tmp, whatever the settings.
   /var/tmp:
-    type: tmpfs
-    mode: "1777"
+    bind: $SNAP_COMMON/tmp
 
 slots:
   # WebKitGTK publishes the media controls as org.mpris.MediaPlayer2.org.webkit.*
