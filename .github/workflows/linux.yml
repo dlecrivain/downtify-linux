@@ -1,51 +1,112 @@
-name: Linux desktop
+name: Linux app
 
+# Pull requests and main: tests and a package to try.
+# Tags like v0.6.7-1: the same, then the package is published in Releases.
 on:
-  workflow_dispatch:
   pull_request:
-    paths:
-      - '.github/workflows/linux.yml'
-      - 'src/**'
-      - 'src-tauri/**'
-      - 'tests/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - 'vite.config.ts'
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUILD_PACKAGES: >-
+    libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev libssl-dev
+
 jobs:
-  deb:
-    runs-on: ubuntu-22.04
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.28.2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: pnpm
-      - name: Install native build dependencies
+      - name: Install the build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-      - run: pnpm install --frozen-lockfile
-      - run: node --test tests/platform.test.mjs
-      - name: Build the x86-64 Debian package
-        run: pnpm tauri build --ci --bundles deb -- --locked
-      - name: Verify package architecture and hash
+          sudo apt-get install -y --no-install-recommends $BUILD_PACKAGES
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+      - name: Check types and build the interface
+        run: pnpm build
+      - name: Interface tests
+        run: node --test tests/*.test.mjs
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+
+  package:
+    name: Debian package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the version of the app
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version src-tauri/tauri.linux.conf.json)"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install the build tools
         run: |
-          cd src-tauri/target/release/bundle/deb
-          test "$(dpkg-deb -f ./*.deb Architecture)" = amd64
-          sha256sum ./*.deb > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $BUILD_PACKAGES
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+      - name: Build the package
+        run: pnpm tauri build --ci --bundles deb -- --locked
+      - name: Install the package
+        run: sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+      - name: Start the app, pair it with a test server and restart it
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 gnome-keyring
+          xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /usr/bin/downtify-desktop
+      - name: Compute the checksum
+        working-directory: src-tauri/target/release/bundle/deb
+        run: sha256sum *.deb | tee SHA256SUMS
+      - uses: actions/upload-artifact@v7
         with:
           name: downtify-linux-amd64
-          path: src-tauri/target/release/bundle/deb/*
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/deb/SHA256SUMS
           if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [tests, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: downtify-linux-amd64
+          path: package
+      - name: Create the release with the message of the tag as notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" package/*.deb package/SHA256SUMS \
+            --verify-tag --notes-from-tag --title "Downtify for Linux ${GITHUB_REF_NAME#v}"
