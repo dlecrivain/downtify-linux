@@ -129,6 +129,7 @@ pub fn run() {
             commands::open_music_folder,
             commands::set_stream_quality,
             commands::stream_url,
+            commands::cover_address,
             media::online_error,
             commands::set_like,
             commands::report_listen,

@@ -385,6 +385,18 @@ pub async fn stream_url(state: State<'_, AppState>, track_id: String) -> Result<
     })
 }
 
+/// A signed address of a track's cover, for the desktop's media popup: it
+/// cannot open the app's own `media` addresses. Valid as long as a stream.
+#[tauri::command]
+pub async fn cover_address(state: State<'_, AppState>, track_id: String) -> Result<String, String> {
+    let item = serde_json::json!({
+        "path": format!("/api/v1/tracks/{track_id}/cover"),
+        "params": { "size": "300" },
+    });
+    let urls = client_for(&state)?.sign(vec![item], 12 * 3600).await.map_err(String::from)?;
+    urls.into_iter().next().ok_or_else(|| "Server returned no URL".into())
+}
+
 #[tauri::command]
 pub async fn set_like(state: State<'_, AppState>, track_id: String, liked: bool) -> Result<bool, String> {
     let client = client_for(&state)?;

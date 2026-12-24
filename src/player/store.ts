@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Track, api, homeApi, localTrackUrl, playerApi } from "../api";
 import { libraryIndex, onlineSource, prefetchStream, similarTo, songKey, toTrack } from "../discover";
 import { invoke } from "@tauri-apps/api/core";
+import { connectMediaSession, describeMedia } from "../mediaSession";
 
 export type Repeat = "off" | "all" | "one";
 
@@ -311,6 +312,14 @@ class PlayerStore {
           this.pause();
           break;
       }
+    });
+
+    connectMediaSession({
+      play: () => this.play(),
+      pause: () => this.pause(),
+      next: () => this.next(),
+      previous: () => this.previous(),
+      seek: (s) => this.seek(s),
     });
 
     window.addEventListener("beforeunload", () => this.saveNow());
@@ -1187,6 +1196,7 @@ class PlayerStore {
 
   private pushSmtc(status: "playing" | "paused" | "stopped") {
     const t = this.snap.current;
+    describeMedia(t, status);
     playerApi
       .nowPlaying({
         track_id: t?.id ?? "",
