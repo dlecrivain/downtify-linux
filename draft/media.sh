@@ -1,0 +1,16 @@
+#!/bin/bash
+# Draft only: play silent music in the installed snap and use its media controls
+python3 draft/demo_server.py >/tmp/demo.log 2>&1 &
+sleep 1
+D=~/snap/downtify-desktop/current/.local/share/dev.george.downtify/library.sqlite
+snap run downtify-desktop >/tmp/app.log 2>&1 & sleep 12; pkill -f usr/bin/downtify-desktop; sleep 2
+python3 - "$D" <<'P'
+import sqlite3,sys,json
+db=sqlite3.connect(sys.argv[1]); ids=[r[0] for r in db.execute('select id from tracks order by added desc')]; print('tracks',len(ids))
+db.execute("insert or replace into meta values('player_state',?)",(json.dumps(dict(tracks=ids,order=list(range(len(ids))),cursor=0,position=0,volume=0.5,repeat='all',shuffle=False)),)); db.commit()
+P
+snap run downtify-desktop >>/tmp/app.log 2>&1 & sleep 12
+timeout 60 python3 draft/ctl.py
+busctl --user list | grep -i mpris || echo "no mpris name on the bus"
+tail -5 /tmp/app.log
+pkill -f usr/bin/downtify-desktop; kill %1

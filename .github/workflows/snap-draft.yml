@@ -33,9 +33,17 @@ jobs:
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
           printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
           xvfb-run -a bash tests/smoke-snap.sh
+      - name: Media controls
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio python3-gi python3-pil
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink" || true
+          xvfb-run -a bash draft/media.sh > media.log 2>&1 || true
+          while read -r l; do echo "::notice title=media::${l:0:380}"; done < <(tail -n 9 media.log)
       - name: What the confinement refused
         if: always()
-        run: sudo journalctl -k --no-pager | grep -i 'apparmor="DENIED"' | grep downtify | sed -E 's/.*(operation=.*)/\1/' | cut -c1-260 | sort | uniq -c | sort -rn | head -30
+        run: |
+          sudo journalctl --no-pager | grep -i 'apparmor="DENIED"' | grep downtify | sed -E 's/.*apparmor="DENIED" //; s/(pid|comm|fsuid|ouid|peer_pid)=[^ ]+ ?//g' | sort | uniq -c | sort -rn | head -10 | while read -r l; do echo "::notice title=denied::${l:0:300}"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

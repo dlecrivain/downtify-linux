@@ -34,6 +34,11 @@ confinement: strict
 platforms:
   amd64:
 
+slots:
+  # WebKitGTK publishes the media controls as org.mpris.MediaPlayer2.org.webkit.*
+  mpris:
+    name: org
+
 apps:
   downtify-desktop:
     command: usr/bin/downtify-desktop
@@ -46,6 +51,7 @@ apps:
       - network
       - password-manager-service
       - unity7
+    slots: [mpris]
 
 parts:
   downtify:
