@@ -354,8 +354,9 @@ function About({ setError }: { setError: (s: string) => void }) {
   const u = useUpdates();
   const latest = u.newer[0];
   useEffect(() => {
-    if (!u.checkedAt && !u.checking) checkForUpdates();
-  }, [u.checkedAt, u.checking]);
+    // Once: a check that fails must not start the next one.
+    if (!u.checkedAt) checkForUpdates();
+  }, []);
   useEffect(() => {
     if (u.error) setError(u.error);
   }, [u.error, setError]);

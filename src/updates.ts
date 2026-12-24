@@ -1,5 +1,6 @@
 // Update state shared by the Settings dot and the About page.
 import { useSyncExternalStore } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -64,6 +65,11 @@ export async function installUpdate(release: Release) {
 }
 
 listen<UpdateState["progress"]>("update-progress", (e) => set({ progress: e.payload }));
+
+// Known even when GitHub doesn't answer.
+getVersion()
+  .then((current) => set({ current }))
+  .catch(() => {});
 
 // Check shortly after start and every six hours.
 setTimeout(checkForUpdates, 8000);
