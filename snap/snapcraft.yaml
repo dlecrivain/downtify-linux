@@ -1,0 +1,61 @@
+# Built from the Debian package, which must be in snap/local/downtify.deb:
+# the snap then ships exactly the program that was tested.
+name: downtify-desktop
+title: Downtify Desktop
+base: core24
+adopt-info: downtify
+summary: Linux app for your self-hosted Downtify music server
+description: |
+  Listen to the music of your own Downtify server from the desktop. Pair the
+  app once: your library stays browsable, and downloaded songs keep playing
+  when the server is down.
+
+  * Play, queue, shuffle, like and edit playlists
+  * Download songs and playlists as ordinary files
+  * Discover new artists, albums and playlists
+  * Synced lyrics, ten themes and a mini player
+
+  You need a running Downtify server
+  (https://github.com/henriquesebastiao/downtify). This is an unofficial Linux
+  version of Downtify for Windows, mainly tested on ZorinOS.
+
+  The access key is kept in the keyring of your desktop. If pairing fails,
+  allow it once:
+
+      sudo snap connect downtify-desktop:password-manager-service
+license: AGPL-3.0-only
+website: https://github.com/dlecrivain/downtify-linux
+source-code: https://github.com/dlecrivain/downtify-linux
+issues: https://github.com/dlecrivain/downtify-linux/issues
+icon: src-tauri/icons/128x128@2x.png
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+
+apps:
+  downtify-desktop:
+    command: usr/bin/downtify-desktop
+    desktop: usr/share/applications/Downtify.desktop
+    autostart: Downtify.desktop
+    extensions: [gnome]
+    plugs:
+      - audio-playback
+      - home
+      - network
+      - password-manager-service
+      - unity7
+
+parts:
+  downtify:
+    plugin: dump
+    source: snap/local/downtify.deb
+    source-type: deb
+    # The GNOME runtime has no AAC decoder.
+    stage-packages:
+      - gstreamer1.0-libav
+    override-build: |
+      craftctl default
+      sed -i 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' "$CRAFT_PART_INSTALL/usr/share/applications/Downtify.desktop"
+      craftctl set version="$(dpkg-deb -f "$CRAFT_PROJECT_DIR/snap/local/downtify.deb" Version)"

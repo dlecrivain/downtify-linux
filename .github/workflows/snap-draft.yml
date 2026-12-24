@@ -1,0 +1,43 @@
+name: Snap draft
+on:
+  push:
+    branches: [snap]
+permissions:
+  contents: read
+jobs:
+  snap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Take the published package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p snap/local && gh release download --pattern '*.deb' --output snap/local/downtify.deb
+      - uses: snapcore/action-build@v1
+        id: build
+      - name: Install the snap
+        run: |
+          sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
+          snap connections downtify-desktop
+          sudo snap connect downtify-desktop:password-manager-service
+          sudo snap connect downtify-desktop:audio-playback || true
+          ls -l *.snap
+      - name: Pair the snap with a test server
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 gnome-keyring dbus-user-session
+          sudo loginctl enable-linger "$USER"; sleep 3
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
+          xvfb-run -a bash tests/smoke-snap.sh
+      - name: What the confinement refused
+        if: always()
+        run: sudo journalctl -k --no-pager | grep -i 'apparmor="DENIED"' | grep downtify | sed -E 's/.*(operation=.*)/\1/' | cut -c1-260 | sort | uniq -c | sort -rn | head -30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: downtify-snap
+          path: '*.snap'

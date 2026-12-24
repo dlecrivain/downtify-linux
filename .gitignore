@@ -4,3 +4,7 @@ src-tauri/target/
 src-tauri/gen/
 *.log
 .DS_Store
+
+# The package the snap is built from
+snap/local/*.deb
+*.snap
