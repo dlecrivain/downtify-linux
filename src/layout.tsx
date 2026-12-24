@@ -64,15 +64,14 @@ export interface LayoutPrefs {
 }
 
 const KEY = "downtify.layout";
-const DEFAULT_DARK_THEME = "downtify";
 const DEFAULTS: LayoutPrefs = {
   density: "compact",
   rowArt: true,
-  theme: DEFAULT_DARK_THEME,
+  theme: "downtify",
   controlStyle: "modern",
   miniTheme: "",
   miniStyle: "",
-  darkPick: DEFAULT_DARK_THEME,
+  darkPick: "downtify",
   lightPick: "studio-light",
   sidebarCollapsed: false,
   showOthersPlaylists: false,
