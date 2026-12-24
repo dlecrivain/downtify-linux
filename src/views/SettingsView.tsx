@@ -140,6 +140,14 @@ function General({ settings, onSettings, setError, setTab }: Sub & { setTab: (t:
 
 function Playback({ settings, onSettings, setError }: Sub) {
   const { keepGoing, player } = usePlayer();
+  const setQuality = (quality: string) =>
+    playerApi
+      .setStreamQuality(quality)
+      .then((s) => {
+        player.forgetStreams();
+        onSettings(s);
+      })
+      .catch((e) => setError(String(e)));
   return (
     <>
       <section className="card">
@@ -154,11 +162,11 @@ function Playback({ settings, onSettings, setError }: Sub) {
         <h2>Streaming quality</h2>
         <p className="hint">Downloaded tracks always play from disk. This only affects songs streamed from the server.</p>
         <label className="check">
-          <input type="radio" name="quality" checked={settings.stream_quality !== "opus160"} onChange={() => playerApi.setStreamQuality("original").then(onSettings).catch((e) => setError(String(e)))} />
+          <input type="radio" name="quality" checked={settings.stream_quality !== "opus160"} onChange={() => setQuality("original")} />
           Original quality (best at home)
         </label>
         <label className="check">
-          <input type="radio" name="quality" checked={settings.stream_quality === "opus160"} onChange={() => playerApi.setStreamQuality("opus160").then(onSettings).catch((e) => setError(String(e)))} />
+          <input type="radio" name="quality" checked={settings.stream_quality === "opus160"} onChange={() => setQuality("opus160")} />
           Smaller stream, Opus 160 kbps (away from home)
         </label>
       </section>

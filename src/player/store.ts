@@ -440,6 +440,11 @@ class PlayerStore {
 
   // ── Source resolution ───────────────────────────────────────────────
 
+  /** The quality is part of the streaming links: ask for new ones. */
+  forgetStreams() {
+    this.streamCache.clear();
+  }
+
   private async sourceFor(track: Track): Promise<string> {
     if (track.online) return onlineSource(track);
     if (track.local_path) return localTrackUrl(track.id);
