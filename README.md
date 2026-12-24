@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/Made_for-Linux-1ed760?logo=linux&logoColor=white" alt="Made for Linux">
   <img src="https://img.shields.io/badge/Tested_on-ZorinOS_18-15a6f0?logo=zorin&logoColor=white" alt="Tested on ZorinOS 18">
   <a href="https://github.com/dlecrivain/downtify-linux/releases/latest"><img src="https://img.shields.io/github/v/release/dlecrivain/downtify-linux?label=Download&color=a81d33&logo=debian&logoColor=white" alt="Download the latest Debian package"></a>
+  <a href="https://snapcraft.io/downtify-desktop"><img src="https://img.shields.io/badge/Snap_Store-edge-e95420?logo=snapcraft&logoColor=white" alt="Downtify Desktop in the Snap Store, edge channel"></a>
   <img src="https://img.shields.io/badge/Built_with-Tauri_2-24c8db?logo=tauri&logoColor=white" alt="Built with Tauri 2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
@@ -31,7 +32,7 @@
 |--------|-------|
 | **ZorinOS 18** (GNOME, Wayland) | ✅ Main test system: installation, pairing and playback |
 | Ubuntu 24.04 and other systems based on it | 🟡 Same base as ZorinOS 18, should work, not tested |
-| Other distributions | 🔧 Build it yourself; WebKitGTK 4.1 is required |
+| Other distributions | 🟡 The [snap](#snap), where snapd is available, not tested; or [build it yourself](#build-it-yourself) with WebKitGTK 4.1 |
 
 ## Features
 
@@ -46,6 +47,18 @@
 
 ## Install
 
+There are two packages of the same program. Choose one: they share the music folder and the access key, so having both only causes confusion.
+
+| | Debian package | Snap |
+|---|---|---|
+| Systems | ZorinOS, Ubuntu and others based on them | Any distribution with [snapd](https://snapcraft.io/docs/installing-snapd) |
+| State | Published in Releases | Preview, in the `edge` channel |
+| New versions | One click in the app and your password | Installed by themselves |
+| Keyring | Nothing to do | Allowed once, with a command |
+| Music folder | Anywhere | Inside your home folder |
+
+### Debian package
+
 1. Download the `.deb` file from the [latest release](https://github.com/dlecrivain/downtify-linux/releases/latest).
 2. Install it, from the folder where you saved it:
 
@@ -53,7 +66,31 @@
    sudo apt install ./Downtify_*_amd64.deb
    ```
 
-To update, open **Settings → About** and press **Update**: the app downloads the new version, checks it, asks for your password and restarts. To remove the app: `sudo apt remove downtify`. Your music and settings stay.
+To update, open **Settings → About** and press **Update**: the app downloads the new version, checks it, asks for your password and restarts. Versions before 0.6.7-7 open the download page instead: install the new file like the first one.
+
+To remove the app: `sudo apt remove downtify`. Your music and settings stay.
+
+### Snap
+
+1. Install it from the [Snap Store](https://snapcraft.io/downtify-desktop):
+
+   ```bash
+   sudo snap install downtify-desktop --edge
+   ```
+
+2. Allow it to keep its access key in your keyring, once:
+
+   ```bash
+   sudo snap connect downtify-desktop:password-manager-service
+   ```
+
+There is nothing to do for updates: snapd looks for a new version four times a day and installs it when Downtify is closed. To have it at once, close Downtify and run `sudo snap refresh downtify-desktop`.
+
+To remove the app: `sudo snap remove downtify-desktop`. Your music stays, the settings go.
+
+What the snap may and may not do is in [docs/linux.md](docs/linux.md#snap-package).
+
+### Windows
 
 On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windows/releases/latest).
 
@@ -72,7 +109,7 @@ On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windo
 | Media keys and system media controls, with title and cover | ✅ | ✅ |
 | Mini player opacity | ✅ | ✅ |
 | New versions are announced in the app | ✅ | ✅ |
-| Installing a new version | In one click | In one click and your password |
+| Installing a new version | In one click | In one click and your password; the snap updates by itself |
 | Mini player always on top | ✅ | On Wayland, use the window menu (Alt+Space) |
 | Taskbar preview buttons | ✅ | ❌ no equivalent |
 | Closing the window | Hides to the tray | Quits (can be changed in Settings) |
@@ -83,13 +120,13 @@ If the window shows nothing and `WebKitWebProcess` uses a full CPU core, a font 
 
 ## Where files are kept
 
-| Content | Location |
-|---------|----------|
-| Settings | `~/.config/dev.george.downtify/settings.json` |
-| Library index | `~/.local/share/dev.george.downtify/library.sqlite` |
-| Covers | `~/.cache/dev.george.downtify/` |
-| Downloaded music | `Downtify` inside your Music folder (can be changed) |
-| Access key | Your desktop keyring |
+| Content | Debian package | Snap |
+|---------|----------------|------|
+| Settings | `~/.config/dev.george.downtify/settings.json` | The same path under `~/snap/downtify-desktop/current/` |
+| Library index | `~/.local/share/dev.george.downtify/library.sqlite` | The same path under `~/snap/downtify-desktop/current/` |
+| Covers | `~/.cache/dev.george.downtify/` | The same path under `~/snap/downtify-desktop/common/` |
+| Downloaded music | `Downtify` inside your Music folder (can be changed) | The same folder |
+| Access key | Your desktop keyring | Your desktop keyring |
 
 ## Build it yourself
 
