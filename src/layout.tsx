@@ -163,6 +163,8 @@ export function setMiniActive(on: boolean) {
 }
 
 const snapshotLook = (p: LayoutPrefs): ToneLook => ({ buttons: p.controlStyle, look: p.look, advanced: p.advanced });
+// From the start, so that undoing the first change brings back exactly this.
+prefs = { ...prefs, toneLooks: { ...prefs.toneLooks, [themeById(prefs.theme).tone]: snapshotLook(prefs) } };
 
 export function setLayout(patch: Partial<LayoutPrefs>) {
   // A plain theme pick from the other side (dark <-> light) works like
