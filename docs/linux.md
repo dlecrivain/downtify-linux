@@ -18,6 +18,12 @@ pnpm tauri build --ci --bundles deb -- --locked
 
 This builds for the machine’s native architecture. Output: `src-tauri/target/release/bundle/deb/`. `.github/workflows/linux.yml` runs the tests and the same amd64 build for every pull request, and publishes the package in Releases for every `v*` tag. To exercise the GUI and credential round-trip with an isolated loopback fixture, run `xvfb-run -a dbus-run-session -- sh tests/smoke-linux.sh /absolute/path/to/downtify-desktop` with `xvfb`, `xdotool`, `dbus-x11`, `gnome-keyring`, and Python installed. The smoke test uses a throwaway desktop profile. It is not a test of live audio or of the user’s production library.
 
+## Snap package
+
+`snap/snapcraft.yaml` repacks the Debian package for the Snap Store, so both ship the same program. `.github/workflows/linux.yml` builds it, installs it with its confinement and runs `tests/smoke-snap.sh`. To build it locally, copy the `.deb` to `snap/local/downtify.deb` and run `snapcraft`.
+
+Reading the access key from the desktop keyring needs a permission: `sudo snap connect downtify-desktop:password-manager-service`.
+
 ## System media controls
 
 WebKitGTK publishes the browser's Media Session over MPRIS, so `src/mediaSession.ts` only describes the song and answers the buttons; there is no native code. The desktop loads the cover itself, from an address signed by the server. To see what is published while a song plays: `busctl --user list | grep mpris`.

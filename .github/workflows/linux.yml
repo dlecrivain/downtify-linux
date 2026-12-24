@@ -1,13 +1,15 @@
 name: Linux app
 
-# Pull requests and main: tests and a package to try.
-# Tags like v0.6.7-1: the same, then the package is published in Releases.
+# Pull requests and main: tests and packages to try.
+# Tags like v0.6.7-1: the same, then the Debian package is published in
+# Releases and the snap in the Snap Store. Tags like snap-0.6.7-1-r2 only send
+# the snap again, for a fix that concerns nothing else.
 on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'snap-*']
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
 
@@ -57,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check that the tag matches the version of the app
-        if: github.ref_type == 'tag'
+        if: startsWith(github.ref, 'refs/tags/v')
         run: test "$GITHUB_REF_NAME" = "v$(jq -r .version src-tauri/tauri.linux.conf.json)"
       - uses: actions/setup-node@v7
         with:
@@ -87,9 +89,49 @@ jobs:
             src-tauri/target/release/bundle/deb/SHA256SUMS
           if-no-files-found: error
 
+  snap:
+    name: Snap
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: downtify-linux-amd64
+          path: package
+      - name: Put the Debian package where the recipe expects it
+        run: mkdir -p snap/local && cp package/*.deb snap/local/downtify.deb
+      # The runner is thrown away afterwards and has the same Ubuntu release as
+      # the snap's base, so the snap can be built on it directly.
+      - name: Build the snap
+        run: |
+          sudo snap install snapcraft --classic
+          sudo snapcraft pack --destructive-mode
+          sudo chown "$USER" downtify-desktop_*.snap
+      - name: Install the snap
+        run: |
+          sudo snap install --dangerous ./downtify-desktop_*.snap
+          sudo snap connect downtify-desktop:password-manager-service
+      - name: Start the snap, pair it with a test server and restart it
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 dbus-user-session gnome-keyring
+          sudo loginctl enable-linger "$USER"; sleep 3
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
+          xvfb-run -a bash tests/smoke-snap.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: downtify-snap-amd64
+          path: downtify-desktop_*.snap
+          if-no-files-found: error
+
   release:
     name: Publish the release
-    if: github.ref_type == 'tag'
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [tests, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -110,3 +152,20 @@ jobs:
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           gh release create "$GITHUB_REF_NAME" package/*.deb package/SHA256SUMS \
             --verify-tag --notes-from-tag --title "Downtify for Linux ${GITHUB_REF_NAME#v}"
+
+  store:
+    name: Send the snap to the store
+    if: github.ref_type == 'tag'
+    needs: [tests, snap]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: downtify-snap-amd64
+      - name: Publish in the edge channel
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          sudo snap install snapcraft --classic
+          snapcraft upload --release=edge downtify-desktop_*.snap
