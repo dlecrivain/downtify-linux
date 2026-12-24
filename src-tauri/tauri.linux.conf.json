@@ -12,6 +12,7 @@
   },
   "bundle": {
     "targets": ["deb"],
+    "shortDescription": "Linux client for a Downtify server with an offline local library",
     "linux": {
       "deb": {
         "depends": ["gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
