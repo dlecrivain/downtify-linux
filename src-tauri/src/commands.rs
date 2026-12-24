@@ -69,6 +69,13 @@ pub async fn check_server(url: String) -> Result<ServerInfo, String> {
     server::info(&base).await
 }
 
+/// Is the server limited to its own library? It then finds nothing online.
+#[tauri::command]
+pub async fn server_library_only(state: State<'_, AppState>) -> Result<bool, String> {
+    let base = state.settings.lock().map_err(|e| e.to_string())?.server_url.clone();
+    Ok(server::info(&base).await?.library_only)
+}
+
 /// Pair with a code from the web UI (Settings -> Apps -> Pair a phone).
 #[tauri::command]
 pub async fn pair(

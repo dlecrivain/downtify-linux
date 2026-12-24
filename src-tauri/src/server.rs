@@ -22,6 +22,8 @@ pub struct ServerInfo {
     #[serde(default)]
     pub require_sign_in: bool,
     #[serde(default)]
+    pub library_only: bool,
+    #[serde(default)]
     pub capabilities: Value,
 }
 

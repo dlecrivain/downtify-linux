@@ -139,6 +139,7 @@ export const api = {
   pair: (url: string, code: string) => invoke<Settings>("pair", { url, code }),
   unpair: () => invoke<Settings>("unpair"),
   serverStatus: () => invoke<ServerStatus>("server_status"),
+  serverLibraryOnly: () => invoke<boolean>("server_library_only"),
   syncLibrary: (refresh = false) => invoke<SyncResult>("sync_library", { refresh }),
   librarySummary: () => invoke<Summary>("library_summary"),
   listTracks: (filter: TrackFilter) => invoke<Track[]>("list_tracks", { filter }),

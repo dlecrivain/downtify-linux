@@ -130,6 +130,7 @@ pub fn run() {
             commands::pair,
             commands::unpair,
             commands::server_status,
+            commands::server_library_only,
             commands::sync_library,
             commands::library_summary,
             commands::list_tracks,

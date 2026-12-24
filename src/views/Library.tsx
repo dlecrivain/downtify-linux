@@ -1435,6 +1435,7 @@ function SearchResults({
 
   // Online matches the library doesn't have yet.
   const [web, setWeb] = useState<OnlineSong[] | null>(null);
+  const [webNote, setWebNote] = useState("");
   useEffect(() => {
     if (!needle || !online) {
       setWeb(null);
@@ -1442,9 +1443,18 @@ function SearchResults({
     }
     let cancelled = false;
     setWeb(null);
+    const show = (rows: OnlineSong[], note = "") => {
+      if (cancelled) return;
+      setWeb(rows);
+      setWebNote(note);
+    };
     Promise.all([searchOnline(q.trim()), libraryIndex()])
-      .then(([rows, idx]) => !cancelled && setWeb(rows.filter((r) => !findInLibrary(idx, r))))
-      .catch(() => !cancelled && setWeb([]));
+      .then(async ([all, idx]) => {
+        const rows = all.filter((r) => !findInLibrary(idx, r));
+        const libraryOnly = !rows.length && (await api.serverLibraryOnly().catch(() => false));
+        show(rows, libraryOnly ? "Your server is in library-only mode, so it doesn't search online. An administrator can turn off “Use only the library” in its settings." : "");
+      })
+      .catch((e) => show([], `The online search failed: ${e}`));
     return () => {
       cancelled = true;
     };
@@ -1461,7 +1471,7 @@ function SearchResults({
       {web && web.length > 0 ? (
         <OnlineList songs={web} online={online} openMenu={openMenu} context={{ section: "search", scope: {}, search: q, localOnly: false }} />
       ) : web && web.length === 0 ? (
-        <div className="hint">Nothing new online for “{q}”.</div>
+        <div className="hint">{webNote || `Nothing new online for “${q}”.`}</div>
       ) : null}
     </>
   );
