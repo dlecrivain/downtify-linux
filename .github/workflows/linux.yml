@@ -104,14 +104,17 @@ jobs:
           path: package
       - name: Put the Debian package where the recipe expects it
         run: mkdir -p snap/local && cp package/*.deb snap/local/downtify.deb
-      - uses: snapcore/action-build@v1
-        id: build
+      # The runner is thrown away afterwards and has the same Ubuntu release as
+      # the snap's base, so the snap can be built on it directly.
+      - name: Build the snap
+        run: |
+          sudo snap install snapcraft --classic
+          sudo snapcraft pack --destructive-mode
+          sudo chown "$USER" downtify-desktop_*.snap
       - name: Install the snap
         run: |
-          sudo snap install --dangerous "$SNAP_FILE"
+          sudo snap install --dangerous ./downtify-desktop_*.snap
           sudo snap connect downtify-desktop:password-manager-service
-        env:
-          SNAP_FILE: ${{ steps.build.outputs.snap }}
       - name: Start the snap, pair it with a test server and restart it
         run: |
           sudo apt-get update
@@ -123,7 +126,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: downtify-snap-amd64
-          path: ${{ steps.build.outputs.snap }}
+          path: downtify-desktop_*.snap
           if-no-files-found: error
 
   release:
