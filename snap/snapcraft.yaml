@@ -55,6 +55,8 @@ apps:
       # The desktop gives its proxy settings only to snaps with this one, and
       # WebKitGTK cannot reach a server without them.
       - network-status
+      # The app serves the downloaded songs to its own player, on this computer.
+      - network-bind
       - password-manager-service
       - unity7
     slots: [mpris]

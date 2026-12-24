@@ -8,7 +8,7 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   push:
-    branches: [main]
+    branches: [main, snap]
     tags: ['v*', 'snap-*']
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
@@ -118,11 +118,26 @@ jobs:
       - name: Start the snap, pair it with a test server and restart it
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 dbus-user-session gnome-keyring
+          sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 dbus-user-session gnome-keyring xdg-desktop-portal
           sudo loginctl enable-linger "$USER"; sleep 3
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
           printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
+          /usr/libexec/xdg-desktop-portal & sleep 3
+          snap run --shell downtify-desktop -c "python3 $PWD/tests/snap_network.py"
           xvfb-run -a bash tests/smoke-snap.sh
+      - name: Draft, play songs
+        if: always()
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio python3-gi
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink" || true
+          pgrep -a xdg-desktop-por || { /usr/libexec/xdg-desktop-portal & sleep 3; }
+          (timeout 40 snap run --shell downtify-desktop -c "python3 $PWD/tests/snap_network.py" || true) 2>&1 | tail -n 1 | while read -r l; do echo "::notice title=network::${l:0:300}"; done
+          for m in stream local; do
+            xvfb-run -a bash draft/media.sh $m > media.log 2>&1 || true; cat media.log
+            grep -E "\||tracks|mpris|Failed|rror" media.log | grep -v chassis | tail -n 8 | cut -c1-120 | tr '\n' '%' | sed 's/%/%0A/g; s/^/::notice title='$m'::/'; echo
+          done
+          sudo journalctl --no-pager | grep -E 'apparmor="DENIED"|type=1326' | grep downtify | sed -E 's/.*(apparmor="DENIED"|exe=)/\1/; s/(pid|comm|fsuid|ouid|peer_pid)=[^ ]+ ?//g' | sort | uniq -c | sort -rn | head -12 | cut -c1-200 | tr '\n' '%' | sed 's/%/%0A/g; s/^/::notice title=denied::/'
       - uses: actions/upload-artifact@v7
         with:
           name: downtify-snap-amd64

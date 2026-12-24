@@ -80,7 +80,7 @@ pub fn handle(ctx: UriSchemeContext<'_, tauri::Wry>, req: Request<Vec<u8>>, resp
     });
 }
 
-fn mime_for(path: &Path) -> &'static str {
+pub(crate) fn mime_for(path: &Path) -> &'static str {
     match path
         .extension()
         .and_then(|e| e.to_str())
@@ -98,7 +98,7 @@ fn mime_for(path: &Path) -> &'static str {
 }
 
 /// Parse `bytes=start-end` (either side optional) against a file size.
-fn parse_range(spec: &str, size: u64) -> Option<(u64, u64)> {
+pub(crate) fn parse_range(spec: &str, size: u64) -> Option<(u64, u64)> {
     let spec = spec.strip_prefix("bytes=")?;
     let (a, b) = spec.split_once('-')?;
     let (start, end) = match (a.trim(), b.trim()) {
@@ -351,7 +351,7 @@ async fn serve_artist_art(app: &AppHandle, query: &str) -> Result<Response<Vec<u
 /// `/online/<video_id>`: a song that isn't in the library yet, streamed by
 /// the server (`GET /api/stream/file`, which needs the device token the
 /// audio element can't send). Range is passed through so seeking works.
-async fn serve_online(app: &AppHandle, video_id: &str, range: Option<&str>) -> Result<Response<Vec<u8>>, StatusCode> {
+pub(crate) async fn serve_online(app: &AppHandle, video_id: &str, range: Option<&str>) -> Result<Response<Vec<u8>>, StatusCode> {
     if video_id.is_empty() || video_id.len() > 64 || !video_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err(StatusCode::BAD_REQUEST);
     }

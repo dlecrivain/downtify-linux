@@ -1,6 +1,5 @@
 """Run inside the snap: the desktop must answer when GLib asks it for the proxy
-settings. WebKitGTK asks before every connection, except to this computer, and
-gives up without an answer. Needs a session with xdg-desktop-portal."""
+settings. WebKitGTK asks before every connection and gives up without an answer. Needs a session with xdg-desktop-portal."""
 import ctypes
 
 
