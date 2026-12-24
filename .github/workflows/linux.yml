@@ -118,10 +118,12 @@ jobs:
       - name: Start the snap, pair it with a test server and restart it
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 dbus-user-session gnome-keyring
+          sudo apt-get install -y --no-install-recommends xvfb xdotool dbus-x11 dbus-user-session gnome-keyring xdg-desktop-portal
           sudo loginctl enable-linger "$USER"; sleep 3
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
           printf test | gnome-keyring-daemon --unlock --components=secrets --daemonize
+          /usr/libexec/xdg-desktop-portal & sleep 3
+          snap run --shell downtify-desktop -c "python3 $PWD/tests/snap_network.py"
           xvfb-run -a bash tests/smoke-snap.sh
       - uses: actions/upload-artifact@v7
         with:
