@@ -39,7 +39,7 @@ jobs:
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
           pulseaudio --start --exit-idle-time=-1 --load="module-null-sink" || true
           xvfb-run -a bash draft/media.sh > media.log 2>&1 || true
-          while read -r l; do echo "::notice title=media::${l:0:380}"; done < <(tail -n 9 media.log)
+          while read -r l; do echo "::notice title=media::${l:0:380}"; done < <(grep -E "\||tracks|tray|mpris|Failed|rror" media.log | tail -n 9; ls -lh *.snap)
       - name: What the confinement refused
         if: always()
         run: |

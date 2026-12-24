@@ -34,6 +34,12 @@ confinement: strict
 platforms:
   amd64:
 
+layout:
+  # WebKitGTK buffers the song being played in /var/tmp, whatever the settings.
+  /var/tmp:
+    type: tmpfs
+    mode: "1777"
+
 slots:
   # WebKitGTK publishes the media controls as org.mpris.MediaPlayer2.org.webkit.*
   mpris:
@@ -63,5 +69,8 @@ parts:
       - gstreamer1.0-libav
     override-build: |
       craftctl default
+      # Debian finds these two through alternatives, which a snap does not have.
+      cd "$CRAFT_PART_INSTALL/usr/lib/x86_64-linux-gnu"
+      ln -sf blas/libblas.so.3 lapack/liblapack.so.3 .
       sed -i 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' "$CRAFT_PART_INSTALL/usr/share/applications/Downtify.desktop"
       craftctl set version="$(dpkg-deb -f "$CRAFT_PROJECT_DIR/snap/local/downtify.deb" Version)"
