@@ -1,0 +1,10 @@
+name: Idea
+description: Suggest an improvement for the Linux app
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what for?
+    validations:
+      required: true

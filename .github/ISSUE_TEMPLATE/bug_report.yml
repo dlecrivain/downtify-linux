@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work in the Linux app
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please leave out personal details: server address, pairing codes, passwords.
+        **The window stays empty?** Try [this fix](https://github.com/dlecrivain/downtify-linux/blob/main/docs/linux.md#troubleshooting-the-window-stays-empty) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: What you did, what you expected, and what you got instead. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Linux system
+      placeholder: ZorinOS 18, GNOME, Wayland
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Downtify version
+      description: In the app, Settings → About. Or run `dpkg -s downtify | grep Version`.
+      placeholder: 0.6.7-1
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Downtify server version
+      placeholder: 3.16.1
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages in the terminal
+      description: Close the app, run `downtify-desktop` in a terminal, repeat the problem and paste what appears.
+      render: text

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Windows app
+    url: https://github.com/mrcool5556/downtify-windows/issues
+    about: Problems with the Windows version belong to the original project.
+  - name: Downtify server
+    url: https://github.com/henriquesebastiao/downtify/issues
+    about: Problems with the server or its web page.
