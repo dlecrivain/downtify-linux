@@ -83,7 +83,7 @@ export function WindowControls({ onRestoreFull }: { onRestoreFull?: () => void }
           )}
         </button>
       )}
-      <button className="winbtn close" title="Close (keeps playing in the tray)" onClick={() => win.close()}>
+      <button className="winbtn close" title="Close" onClick={() => win.close()}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <path d="M1 1l8 8M9 1 1 9" stroke="currentColor" strokeWidth="1.2" />
         </svg>
