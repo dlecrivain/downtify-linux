@@ -2,18 +2,32 @@
 //! and likes, plus which tracks have a file on this PC. Everything is
 //! keyed by the server's stable track id.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{functions::FunctionFlags, params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::server::Playlist;
+
+/// Text as the search compares it: no capitals, no accents.
+/// `fold` in src/fold.ts does the same.
+fn fold(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    s.nfd().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).flat_map(char::to_lowercase).collect()
+}
 
 pub fn open(path: &Path) -> Result<Connection, String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let conn = Connection::open(path).map_err(|e| e.to_string())?;
+    conn.create_scalar_function("fold", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx| {
+        Ok(fold(ctx.get_raw(0).as_str().unwrap_or("")))
+    })
+    .map_err(|e| e.to_string())?;
     conn.execute_batch(
         r#"
         PRAGMA journal_mode = WAL;
@@ -607,6 +621,7 @@ pub fn tracks_by_ids(conn: &Connection, ids: &[String]) -> Result<Vec<Track>, St
     Ok(out)
 }
 
+#[derive(Default)]
 pub struct TrackQuery {
     pub search: String,
     pub album_id: Option<String>,
@@ -644,8 +659,8 @@ pub fn list_tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, Stri
                     continue;
                 }
                 if !q.search.trim().is_empty() {
-                    let needle = q.search.trim().to_lowercase();
-                    let hay = |k: &str| t.row.get(k).and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+                    let needle = fold(q.search.trim());
+                    let hay = |k: &str| fold(t.row.get(k).and_then(|v| v.as_str()).unwrap_or(""));
                     if !(hay("title").contains(&needle) || hay("artist").contains(&needle) || hay("album").contains(&needle)) {
                         continue;
                     }
@@ -659,8 +674,8 @@ pub fn list_tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, Stri
     let mut sql = format!("{TRACK_SELECT} WHERE 1=1");
     let mut args: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
     if !q.search.trim().is_empty() {
-        let pat = format!("%{}%", q.search.trim());
-        sql.push_str(" AND (t.title LIKE ? OR t.artist LIKE ? OR t.album LIKE ?)");
+        let pat = fold(q.search.trim());
+        sql.push_str(" AND (instr(fold(t.title), ?) OR instr(fold(t.artist), ?) OR instr(fold(t.album), ?))");
         args.push(Box::new(pat.clone()));
         args.push(Box::new(pat.clone()));
         args.push(Box::new(pat));
@@ -891,6 +906,28 @@ mod tests {
         let got: Vec<String> = q.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
         assert_eq!(got, ["a", "b", "c"]);
         drop(q);
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn search_ignores_accents_and_capitals() {
+        let path = std::env::temp_dir().join(format!("downtify-search-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let conn = open(&path).unwrap();
+        for (id, title) in [("a", "Été à Sète"), ("b", "100% Pure"), ("c", "Plain")] {
+            conn.execute("INSERT INTO tracks(id, title, json) VALUES(?1, ?2, '{}')", params![id, title]).unwrap();
+        }
+        let found = |search: &str| -> usize {
+            let q = TrackQuery { search: search.into(), limit: 10, ..Default::default() };
+            list_tracks(&conn, &q).unwrap().len()
+        };
+        assert_eq!(found("ete a sete"), 1);
+        assert_eq!(found("ÉTÉ"), 1);
+        assert_eq!(found("SÈTE"), 1);
+        assert_eq!(found("100%"), 1);
+        assert_eq!(found("%"), 1);
+        assert_eq!(found("hiver"), 0);
         drop(conn);
         let _ = std::fs::remove_file(&path);
     }

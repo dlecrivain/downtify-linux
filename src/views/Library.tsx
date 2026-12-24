@@ -35,6 +35,7 @@ import { CollectionPage, DiscoverPage } from "./DiscoverPage";
 import { OnlineList } from "../components/OnlineList";
 import { OnlineSong, discoverApi, findInLibrary, libraryIndex, resolveCollection, searchOnline } from "../discover";
 import { listen } from "@tauri-apps/api/event";
+import { fold } from "../fold";
 import { fileManager } from "../platform";
 import { useUpdates } from "../updates";
 import { Section, nav, useNav } from "../nav";
@@ -1405,7 +1406,7 @@ function SearchResults({
   const [songs, setSongs] = useState<Track[]>([]);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [artists, setArtists] = useState<Artist[]>([]);
-  const needle = q.trim().toLowerCase();
+  const needle = fold(q.trim());
 
   useEffect(() => {
     let cancelled = false;
@@ -1419,8 +1420,8 @@ function SearchResults({
       .then(([t, al, ar]) => {
         if (cancelled) return;
         setSongs(t);
-        setAlbums(al.filter((a) => a.album.toLowerCase().includes(needle) || a.album_artist.toLowerCase().includes(needle)).slice(0, 24));
-        setArtists(ar.filter((a) => a.name.toLowerCase().includes(needle)).slice(0, 24));
+        setAlbums(al.filter((a) => fold(a.album).includes(needle) || fold(a.album_artist).includes(needle)).slice(0, 24));
+        setArtists(ar.filter((a) => fold(a.name).includes(needle)).slice(0, 24));
       })
       .catch(() => {});
     return () => {
@@ -1431,7 +1432,7 @@ function SearchResults({
   useEffect(() => likeBus.on((id, liked) => setSongs((ts) => ts.map((t) => (t.id === id ? { ...t, liked } : t)))), []);
   useEffect(() => localBus.on((id, local_path) => setSongs((ts) => ts.map((t) => (t.id === id ? { ...t, local_path } : t)))), []);
 
-  const lists = needle ? playlists.filter((p) => playlistLabel(p).toLowerCase().includes(needle)) : [];
+  const lists = needle ? playlists.filter((p) => fold(playlistLabel(p)).includes(needle)) : [];
 
   // Online matches the library doesn't have yet.
   const [web, setWeb] = useState<OnlineSong[] | null>(null);
