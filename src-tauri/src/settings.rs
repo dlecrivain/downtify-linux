@@ -116,6 +116,22 @@ fn entry() -> Result<keyring::Entry, String> {
     keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER).map_err(|e| e.to_string())
 }
 
+/// Try the credential store with an entry of its own. A second line in the error
+/// is the command that solves it.
+pub fn check_keyring() -> Result<(), String> {
+    let probe = keyring::Entry::new(KEYRING_SERVICE, "pairing-check").map_err(|e| e.to_string());
+    let tried = probe.and_then(|p| {
+        p.set_password("ok").map_err(|e| e.to_string())?;
+        let _ = p.delete_credential();
+        Ok(())
+    });
+    #[cfg(not(windows))]
+    if tried.is_err() && crate::package::in_snap() && !crate::package::keyring_allowed() {
+        return Err("Downtify keeps its access key in your keyring, which the snap is not allowed to use yet. Run this command in a terminal, then try again:\nsudo snap connect downtify-desktop:password-manager-service".into());
+    }
+    tried.map_err(|e| format!("Downtify cannot keep its access key in your keyring: {e}"))
+}
+
 pub fn load_token() -> Option<String> {
     entry().ok()?.get_password().ok()
 }

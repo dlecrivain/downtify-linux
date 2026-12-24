@@ -114,7 +114,7 @@ jobs:
       - name: Install the snap
         run: |
           sudo snap install --dangerous ./downtify-desktop_*.snap
-          sudo snap connect downtify-desktop:password-manager-service
+      # The test allows the keyring itself, after a try without it.
       - name: Start the snap, pair it with a test server and restart it
         run: |
           sudo apt-get update

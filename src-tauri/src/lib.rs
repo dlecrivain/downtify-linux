@@ -129,6 +129,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::check_server,
+            commands::check_keyring,
             commands::pair,
             commands::unpair,
             commands::server_status,

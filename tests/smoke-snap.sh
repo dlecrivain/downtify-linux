@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pair the installed snap with a local test server, under its real confinement.
-# Needs an X display, a user session bus and an unlocked keyring.
+# Needs an X display, a user session bus, an unlocked keyring and a snap that
+# is not allowed to use it yet.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 log=$(mktemp -d)
@@ -31,8 +32,17 @@ until_seen() {
 }
 start
 until_seen 'GET /api/server/info HTTP/.* 200' 'http://127.0.0.1:18453'
-sleep 1
+sleep 3
 xdotool key Tab Tab
+# The code works once: without access to the keyring it must stay unused.
+asked() { grep -c 'GET /api/server/info' "$log/server.log"; }
+before=$(asked)
+xdotool type --delay 40 'TEST-1234'
+xdotool key Return
+sleep 8
+[ "$(asked)" -gt "$before" ] || { echo 'Pair was not pressed'; exit 1; }
+if grep -q 'POST /api/auth/pair' "$log/server.log"; then echo 'the code was used without a keyring'; exit 1; fi
+sudo snap connect downtify-desktop:password-manager-service
 until_seen 'POST /api/auth/pair HTTP/.* 200' 'TEST-1234'
 wait_for 'GET /api/v1/library?[^ ]* HTTP/.* 200'
 pkill -f usr/bin/downtify-desktop

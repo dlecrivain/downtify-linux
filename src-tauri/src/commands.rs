@@ -76,6 +76,13 @@ pub async fn server_library_only(state: State<'_, AppState>) -> Result<bool, Str
     Ok(server::info(&base).await?.library_only)
 }
 
+/// Can the access key be kept on this computer?
+#[tauri::command]
+pub async fn check_keyring() -> Result<(), String> {
+    // The desktop may ask for the keyring's password meanwhile.
+    tauri::async_runtime::spawn_blocking(settings::check_keyring).await.map_err(|e| e.to_string())?
+}
+
 /// Pair with a code from the web UI (Settings -> Apps -> Pair a phone).
 #[tauri::command]
 pub async fn pair(
@@ -89,6 +96,8 @@ pub async fn pair(
     if code.is_empty() {
         return Err("Enter the pairing code".into());
     }
+    // The code works only once: do not spend it when the key cannot be kept.
+    check_keyring().await?;
     let resp = server::pair(&base, code, &device_name()).await?;
     settings::save_token(&resp.token)?;
 

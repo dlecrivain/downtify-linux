@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, ServerInfo, Settings } from "../api";
 import { WindowControls } from "../components/WindowControls";
+import { CommandLine } from "../components/CommandLine";
 
 export function Setup({ onPaired }: { onPaired: (s: Settings) => void }) {
   const [url, setUrl] = useState("");
@@ -14,7 +15,9 @@ export function Setup({ onPaired }: { onPaired: (s: Settings) => void }) {
     setError("");
     setInfo(null);
     try {
-      setInfo(await api.checkServer(url));
+      const found = await api.checkServer(url);
+      // Before a code is asked for: it lasts a few minutes and works once.
+      await api.checkKeyring().finally(() => setInfo(found));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -33,6 +36,8 @@ export function Setup({ onPaired }: { onPaired: (s: Settings) => void }) {
       setBusy(false);
     }
   }
+
+  const [message, command] = error.split("\n");
 
   return (
     <div className="setup" data-tauri-drag-region>
@@ -92,7 +97,8 @@ export function Setup({ onPaired }: { onPaired: (s: Settings) => void }) {
           </>
         )}
 
-        {error && <div className="error">{error}</div>}
+        {error && <div className="error">{message}</div>}
+        {command && <CommandLine text={command} />}
       </div>
     </div>
   );

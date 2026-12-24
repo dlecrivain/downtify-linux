@@ -17,6 +17,11 @@ pub fn in_snap() -> bool {
     std::env::current_exe().is_ok_and(|exe| exe.starts_with(snap))
 }
 
+/// Has the user let the snap reach the keyring?
+pub fn keyring_allowed() -> bool {
+    std::process::Command::new("snapctl").args(["is-connected", "password-manager-service"]).status().is_ok_and(|s| s.success())
+}
+
 /// How this copy is updated: `package`, `snap` or `page`.
 pub fn method() -> &'static str {
     #[cfg(debug_assertions)]

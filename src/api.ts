@@ -136,6 +136,7 @@ export interface TrackFilter {
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   checkServer: (url: string) => invoke<ServerInfo>("check_server", { url }),
+  checkKeyring: () => invoke<void>("check_keyring"),
   pair: (url: string, code: string) => invoke<Settings>("pair", { url, code }),
   unpair: () => invoke<Settings>("unpair"),
   serverStatus: () => invoke<ServerStatus>("server_status"),
