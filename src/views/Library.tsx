@@ -387,13 +387,16 @@ export function Library({
     }
   }
 
+  // Enter sends the new name; clicking elsewhere before the answer must not send it again.
+  const renameSent = useRef(false);
   async function commitRename() {
-    if (!renaming) return;
+    if (!renaming || renameSent.current) return;
     const value = renaming.value.trim();
     if (!value || value === renaming.name) {
       setRenaming(null);
       return;
     }
+    renameSent.current = true;
     try {
       const list = await playlistsApi.rename(renaming.name, value);
       const old = playlists.find((x) => x.name === renaming.name);
@@ -406,6 +409,8 @@ export function Library({
       setRenaming(null);
     } catch (e) {
       setNotice(String(e));
+    } finally {
+      renameSent.current = false;
     }
   }
 
