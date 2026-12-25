@@ -148,8 +148,9 @@ export function Library({
   async function addCollection() {
     if (!collSongs?.length) return;
     try {
-      await discoverApi("POST", "/api/download/batch", { songs: collSongs, generate_m3u: false });
-      setNotice(`Asked the server to add ${collSongs.length} songs. They appear after the next sync.`);
+      const r = await discoverApi<{ count?: number } | null>("POST", "/api/download/batch", { songs: collSongs, generate_m3u: false, skip_if_in_library: true });
+      const n = r?.count ?? collSongs.length;
+      setNotice(n ? `Asked the server to add ${n} song${n === 1 ? "" : "s"}. They appear after the next sync.` : "All these songs are already in your library.");
     } catch (e) {
       setNotice(String(e));
     }
