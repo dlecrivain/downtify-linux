@@ -70,7 +70,7 @@ function Menu({ x, y, items, onClose }: OpenState & { onClose: () => void }) {
   );
 }
 
-function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
+export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   const [openSub, setOpenSub] = useState<number | null>(null);
   return (
     <ul className="ctx-list" role="menu">

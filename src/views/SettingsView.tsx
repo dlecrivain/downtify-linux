@@ -22,7 +22,7 @@ interface Props {
   onUnpaired: (s: Settings) => void;
 }
 
-const TABS: [string, string][] = [
+export const SETTINGS_TABS: [string, string][] = [
   ["general", "General"],
   ["theme", "Theme"],
   ["playback", "Playback"],
@@ -33,7 +33,7 @@ const TABS: [string, string][] = [
 
 export function SettingsView({ tab, setTab, settings, summary, onSettings, onResync, onUnpaired }: Props) {
   const [error, setError] = useState("");
-  const current = TABS.some(([k]) => k === tab) ? tab : "general";
+  const current = SETTINGS_TABS.some(([k]) => k === tab) ? tab : "general";
   const draft = useLookDraft();
   useEffect(() => {
     if (current === "theme") lookDraft.begin();
@@ -42,7 +42,7 @@ export function SettingsView({ tab, setTab, settings, summary, onSettings, onRes
   return (
     <div className="settings-page">
       <nav className="settings-nav">
-        {TABS.map(([k, label]) => (
+        {SETTINGS_TABS.map(([k, label]) => (
           <button
             key={k}
             className={current === k ? "active" : ""}

@@ -24,6 +24,7 @@ import { LinkCards } from "./components/LinkCard";
 import { applyLinkTargets, collectionLink, linkTargetsWaiting, startLink } from "./linkDownload";
 import type { Track } from "./api";
 import { isLinux } from "./platform";
+import { MenuBar } from "./components/MenuBar";
 import { lookSoon, setQueueOnline } from "./serverQueue";
 
 const LIST_SECTIONS = new Set(["tracks", "albums", "playlists", "search"]);
@@ -253,6 +254,11 @@ export default function App() {
       if (e.ctrlKey && e.key.toLowerCase() === "m") {
         e.preventDefault();
         setMini(!(settings?.mini ?? false));
+        return;
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === "q") {
+        e.preventDefault();
+        invoke("quit_app").catch(() => {});
         return;
       }
       if (e.altKey && e.key === "ArrowLeft") {
@@ -507,9 +513,6 @@ export default function App() {
           )}
         </div>
         <div className="topbar-right">
-          <button className="icon" onClick={() => setShortcuts(true)} title="Keyboard shortcuts (?)">
-            ⌨
-          </button>
           <ThemeToggle />
           <div className="status">
             <button className="ghost syncbtn" disabled={!online || syncing} onClick={() => sync(false)} title={summary?.last_sync ? `Last synced ${fmtWhen(summary.last_sync)}` : "Never synced"}>
@@ -520,6 +523,8 @@ export default function App() {
           <WindowControls />
         </div>
       </header>
+
+      <MenuBar online={online} syncing={syncing} onSync={() => sync(false)} onShortcuts={() => setShortcuts(true)} />
 
       {unpairedRemotely && (
         <div className="banner warn">
