@@ -262,7 +262,10 @@ async function poll() {
   try {
     const q = await discoverApi<QueueJob[]>("GET", "/api/queue");
     const list = Array.isArray(q) ? q : [];
-    for (const j of live) {
+    for (const { id } of live) {
+      // As it is now: a choice may have been made while the queue was read.
+      const j = jobs[id];
+      if (!j) continue;
       const mine = list.filter((x) => x.song?.downtify_link === j.id);
       let active = 0;
       let failed = 0;
@@ -369,6 +372,7 @@ async function applyAll(): Promise<number> {
       const liked = new Set(j.liked);
       for (const h of here) {
         if (liked.has(h.key)) continue;
+        if (!jobs[j.id]?.like) break; // turned off meanwhile
         try {
           if (!h.track.liked) {
             const on = await playerApi.setLike(h.track.id, true);
@@ -397,7 +401,10 @@ async function applyAll(): Promise<number> {
       }
       j.added = [...added];
     }
-    jobs[j.id] = j;
+    // Only what was done here: the card may have changed in the meantime.
+    const now = jobs[j.id];
+    if (!now) continue;
+    jobs[j.id] = { ...now, liked: j.liked, ...(now.playlist === j.playlist ? { added: j.added, error: j.error } : {}) };
   }
   save();
   return n;
