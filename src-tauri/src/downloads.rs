@@ -346,11 +346,13 @@ fn finish(app: &AppHandle, id: &str, path: &Path, size: u64) -> Result<(), Strin
 }
 
 /// Delete local copies. Orphaned tracks (gone from the server) are
-/// dropped from the index too.
+/// dropped from the index too. A song whose file can't be deleted stays
+/// listed as on this PC, and the error names the first one.
 pub fn remove_local(app: &AppHandle, ids: &[String]) -> Result<usize, String> {
     let state = app.state::<AppState>();
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let mut removed = 0;
+    let mut kept: Vec<String> = Vec::new();
     for id in ids {
         if let Some(path) = db::local_path(&conn, id) {
             if db::is_found_file(&conn, id) {
@@ -363,8 +365,16 @@ pub fn remove_local(app: &AppHandle, ids: &[String]) -> Result<usize, String> {
                 continue;
             }
             let p = PathBuf::from(&path);
-            match std::fs::remove_file(&p) {
-                Ok(()) | Err(_) => {}
+            if let Err(e) = std::fs::remove_file(&p) {
+                if e.kind() != std::io::ErrorKind::NotFound {
+                    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    let why = match e.kind() {
+                        std::io::ErrorKind::PermissionDenied => "Downtify isn't allowed to delete it".to_string(),
+                        _ => e.to_string(),
+                    };
+                    kept.push(format!("\"{name}\": {why}"));
+                    continue;
+                }
             }
             // Tidy empty folders up to the music root, best effort.
             let root = PathBuf::from(&state.settings.lock().map_err(|e| e.to_string())?.music_dir);
@@ -383,7 +393,11 @@ pub fn remove_local(app: &AppHandle, ids: &[String]) -> Result<usize, String> {
             let _ = app.emit("download-done", serde_json::json!({ "track_id": id, "local_path": Value::Null }));
         }
     }
-    Ok(removed)
+    match kept.as_slice() {
+        [] => Ok(removed),
+        [one] => Err(format!("Couldn't remove {one}")),
+        [first, rest @ ..] => Err(format!("Couldn't remove {first} (and {} more)", rest.len())),
+    }
 }
 
 /// Tracks of keep-synced playlists (and liked songs) that aren't on disk.

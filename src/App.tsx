@@ -357,6 +357,13 @@ export default function App() {
     };
   }, [sync, status?.online]);
 
+  // Messages from parts of the app that don't hold this one (see notice.ts).
+  useEffect(() => {
+    const onNotice = (e: Event) => setNotice((e as CustomEvent<string>).detail);
+    window.addEventListener("downtify-notice", onNotice);
+    return () => window.removeEventListener("downtify-notice", onNotice);
+  }, []);
+
   // Songs added from the web page or another device: look for them when the
   // window comes back to the front, and every five minutes.
   const canSync = !!status?.online && status.paired;

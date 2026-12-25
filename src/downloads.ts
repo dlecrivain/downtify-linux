@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import { notify } from "./notice";
 import { player } from "./player/store";
 
 export type DownloadStatus = "queued" | "downloading" | "done" | "error" | "cancelled";
@@ -24,7 +25,8 @@ export const downloadsApi = {
   cancel: (trackId: string) => invoke<void>("cancel_download", { trackId }),
   states: () => invoke<Progress[]>("download_states"),
   clearFinished: () => invoke<void>("clear_finished_downloads"),
-  removeLocal: (trackIds: string[]) => invoke<number>("remove_local", { trackIds }),
+  /** Says so itself when a file can't be deleted. */
+  removeLocal: (trackIds: string[]) => invoke<number>("remove_local", { trackIds }).catch((e) => (notify(String(e)), 0)),
   setKeepSynced: (name: string, on: boolean) => invoke<number>("set_keep_synced", { name, on }),
   syncKeepSynced: () => invoke<number>("sync_keep_synced"),
   setKeepPlayed: (on: boolean) => invoke<unknown>("set_keep_played", { on }),
