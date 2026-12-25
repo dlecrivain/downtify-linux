@@ -73,6 +73,12 @@ listen<Progress>("download-progress", (e) => {
   publish(e.payload.track_id);
 });
 
+// Songs that wait for their turn.
+listen<Progress[]>("download-queued", (e) => {
+  for (const p of e.payload) map.set(p.track_id, p);
+  publish();
+});
+
 listen<{ track_id: string; local_path: string | null }>("download-done", (e) => {
   player.applyLocalPath(e.payload.track_id, e.payload.local_path);
   for (const h of localHandlers) h(e.payload.track_id, e.payload.local_path);

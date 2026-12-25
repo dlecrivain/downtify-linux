@@ -80,7 +80,7 @@ pub fn clear_finished(m: &Shared) {
 /// Queue tracks (ignoring ones already queued, running or on disk).
 pub fn enqueue(app: &AppHandle, ids: Vec<String>) -> usize {
     let state = app.state::<AppState>();
-    let mut added = 0;
+    let mut fresh: Vec<Progress> = Vec::new();
     {
         let conn = state.db.lock().unwrap();
         let mut g = state.downloads.lock().unwrap();
@@ -103,24 +103,26 @@ pub fn enqueue(app: &AppHandle, ids: Vec<String>) -> usize {
                     )
                 })
                 .unwrap_or_default();
-            g.states.insert(
-                id.clone(),
-                Progress {
-                    track_id: id.clone(),
-                    status: Status::Queued,
-                    received: 0,
-                    total: 0,
-                    error: String::new(),
-                    title,
-                    artist,
-                },
-            );
+            let p = Progress {
+                track_id: id.clone(),
+                status: Status::Queued,
+                received: 0,
+                total: 0,
+                error: String::new(),
+                title,
+                artist,
+            };
+            fresh.push(p.clone());
+            g.states.insert(id.clone(), p);
             g.queue.push_back(id);
-            added += 1;
         }
     }
+    // In one go: a playlist can bring hundreds of songs.
+    if !fresh.is_empty() {
+        let _ = app.emit("download-queued", &fresh);
+    }
     pump(app);
-    added
+    fresh.len()
 }
 
 pub fn cancel(app: &AppHandle, id: &str) {
