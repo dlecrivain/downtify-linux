@@ -142,10 +142,14 @@ export async function onlineSource(t: Track): Promise<string> {
   return r.preview_url;
 }
 
-/** Ask the server to add a song to the library. It appears after the next sync. */
-export async function requestDownload(s: OnlineSong): Promise<void> {
+/** Ask the server to add a song to the library. It appears after the next sync.
+ *  False: the server is still downloading it (the request ran out of time). */
+export async function requestDownload(s: OnlineSong): Promise<boolean> {
   const url = s.url || (videoIdOf(s) ? `https://music.youtube.com/watch?v=${videoIdOf(s)}` : "");
-  await discoverApi("POST", `/api/download/url?url=${enc(url)}`, s);
+  const r = await invoke<{ client_status?: string } | string | null>("request_download", { url, song: s });
+  const status = r && typeof r === "object" ? r.client_status : undefined;
+  if (status === "unreachable") throw "Server unreachable";
+  return status !== "still_working";
 }
 
 /** Ask the server to fetch a not-yet-downloaded song into its stream

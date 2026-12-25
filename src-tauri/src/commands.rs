@@ -1218,12 +1218,13 @@ pub fn set_tray_tooltip(app: tauri::AppHandle, text: String) {
     crate::tray::set_tooltip(&app, &text);
 }
 
-/// Ask the server to download a Spotify / YouTube Music link.
+/// Ask the server to download a Spotify / YouTube Music link, or `song`, a
+/// search result the server gave (its link may be missing).
 #[tauri::command]
-pub async fn request_download(state: State<'_, AppState>, url: String) -> Result<Value, String> {
+pub async fn request_download(state: State<'_, AppState>, url: String, song: Option<Value>) -> Result<Value, String> {
     let client = client_for(&state)?;
     let u = url.trim();
-    if !(u.starts_with("http://") || u.starts_with("https://")) {
+    if song.is_none() && !(u.starts_with("http://") || u.starts_with("https://")) {
         return Err("Paste a full link".into());
     }
     let encoded: String = u
@@ -1240,7 +1241,7 @@ pub async fn request_download(state: State<'_, AppState>, url: String) -> Result
         .send_json_long(
             reqwest::Method::POST,
             &format!("/api/download/url?url={encoded}"),
-            &serde_json::json!({ "skip_if_in_library": true }),
+            &song.unwrap_or_else(|| serde_json::json!({ "skip_if_in_library": true })),
         )
         .await;
     // Two outcomes that aren't refusals come back as a status the app checks,

@@ -68,7 +68,7 @@ export function MiniStrip({
     setAdding(true);
     setNote("Adding to your library on the server");
     await addToLibrary(track).then(
-      () => setNote("In your library"),
+      (arrived) => setNote(arrived ? "In your library" : "Still downloading on the server"),
       (e) => {
         setNote(String(e));
         setAdding(false);

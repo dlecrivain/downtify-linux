@@ -22,7 +22,7 @@ import {
 import { usePlayer } from "../player/usePlayer";
 import { player as playerSingleton } from "../player/store";
 import { likeBus } from "../likeBus";
-import { addToLibrary, saveAndLike } from "../saveLike";
+import { addToLibraryAndSay, saveAndLike } from "../saveLike";
 import { DensityPicker, useLayout } from "../layout";
 import { DownloadButton } from "../components/DownloadButton";
 import { Downloads } from "./Downloads";
@@ -1193,13 +1193,7 @@ export function trackMenu(
     items.push({
       label: "Add to library (download on server)",
       disabled: !env.online,
-      onClick: () => {
-        env.setNotice(`Adding "${one.title}" to your library on the server`);
-        addToLibrary(one).then(
-          () => env.setNotice(`"${one.title}" is in your library`),
-          (e) => env.setNotice(String(e)),
-        );
-      },
+      onClick: () => addToLibraryAndSay(one),
     });
   else if (!allLocal) items.push({ label: label("Download to this PC"), disabled: !env.online, onClick: () => downloadsApi.download(tracks.filter((t) => !t.local_path).map((t) => t.id)) });
   if (anyLocal) {

@@ -6,7 +6,7 @@ import { MenuItem } from "./ContextMenu";
 import { player as playerSingleton } from "../player/store";
 import { playerApi } from "../api";
 import { likeBus } from "../likeBus";
-import { addToLibrary, saveAndLike, usePendingLike } from "../saveLike";
+import { addToLibraryAndSay, saveAndLike, usePendingLike } from "../saveLike";
 
 /**
  * Songs from outside the library. Double-click plays (full stream for
@@ -29,7 +29,8 @@ export function OnlineList({
 }) {
   const { current, playing } = usePlayer();
   const [idx, setIdx] = useState<Map<string, Track> | null>(null);
-  const [requested, setRequested] = useState<Record<number, "busy" | "done" | string>>({});
+  /** Songs already asked for, by row. */
+  const [requested, setRequested] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     libraryIndex().then(setIdx).catch(() => setIdx(new Map()));
@@ -39,13 +40,8 @@ export function OnlineList({
   const play = (i: number) => playerSingleton.playList(tracks, i, context);
 
   async function download(i: number) {
-    setRequested((r) => ({ ...r, [i]: "busy" }));
-    try {
-      await addToLibrary(tracks[i]);
-      setRequested((r) => ({ ...r, [i]: "done" }));
-    } catch (e) {
-      setRequested((r) => ({ ...r, [i]: String(e) }));
-    }
+    setRequested((r) => ({ ...r, [i]: true }));
+    if (!(await addToLibraryAndSay(tracks[i]))) setRequested((r) => ({ ...r, [i]: false }));
   }
 
   function menu(i: number): MenuItem[] {
@@ -55,7 +51,7 @@ export function OnlineList({
       { label: "Play next", onClick: () => playerSingleton.playNext([tracks[i]]) },
       { label: "Add to queue", onClick: () => playerSingleton.addToQueue([tracks[i]]) },
       { separator: true },
-      { label: inLib ? "Already in your library" : "Add to library (download on server)", disabled: inLib || !online || requested[i] === "done", onClick: () => download(i) },
+      { label: inLib ? "Already in your library" : "Add to library (download on server)", disabled: inLib || !online || requested[i], onClick: () => download(i) },
     ];
   }
 

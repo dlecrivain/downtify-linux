@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { Track, playerApi } from "./api";
 import { OnlineSong, invalidateLibraryIndex, libraryIndex, requestDownload, songKey } from "./discover";
 import { likeBus } from "./likeBus";
+import { notify } from "./notice";
 import { player } from "./player/store";
 
 type State = "saving" | "waiting" | "liked" | "failed";
@@ -50,11 +51,30 @@ function requestSync() {
   window.dispatchEvent(new CustomEvent("downtify-sync-request"));
 }
 
+/** A song the server was still downloading when the request ran out of time
+ *  is looked for again after this long. */
+const LOOK_AGAIN_MS = 60_000;
+
 /** Have the server download an online song. Only then can it go to a playlist
- *  or to this PC. */
-export async function addToLibrary(t: Track): Promise<void> {
-  await requestDownload(t.online!.song as OnlineSong);
-  requestSync();
+ *  or to this PC. False: the server is still downloading it. */
+export async function addToLibrary(t: Track): Promise<boolean> {
+  const arrived = await requestDownload(t.online!.song as OnlineSong);
+  if (arrived) requestSync();
+  else setTimeout(requestSync, LOOK_AGAIN_MS);
+  return arrived;
+}
+
+/** The same from a menu, telling how it goes. False: the server refused. */
+export async function addToLibraryAndSay(t: Track): Promise<boolean> {
+  notify(`Adding "${t.title}" to your library on the server`);
+  try {
+    const arrived = await addToLibrary(t);
+    notify(arrived ? `"${t.title}" is in your library` : `Still downloading "${t.title}" on the server. It shows up in your library when it's done.`);
+    return true;
+  } catch (e) {
+    notify(`Couldn't add "${t.title}": ${e}`);
+    return false;
+  }
 }
 
 /** Heart pressed on an online song. */
@@ -65,22 +85,13 @@ export async function saveAndLike(t: Track): Promise<void> {
   pending[key] = { key, title: t.title, artist: t.artist, at: Date.now(), state: "saving" };
   save();
   try {
-    await requestDownload(t.online.song as OnlineSong);
-    pending[key] = { ...pending[key], state: "waiting" };
-    save();
-    requestSync();
+    await addToLibrary(t);
+    // A sync in the meantime may have found and liked it already.
+    if (pending[key]?.state === "saving") pending[key] = { ...pending[key], state: "waiting" };
   } catch (e) {
-    const msg = String(e);
-    // The server keeps downloading even if our request timed out; wait for it.
-    if (/timed out|timeout|unreachable/i.test(msg)) {
-      pending[key] = { ...pending[key], state: "waiting" };
-      save();
-      setTimeout(requestSync, 60_000);
-    } else {
-      pending[key] = { ...pending[key], state: "failed", error: msg };
-      save();
-    }
+    pending[key] = { ...pending[key], state: "failed", error: String(e) };
   }
+  save();
 }
 
 /** After every sync: like whatever has arrived. Returns how many were liked. */
