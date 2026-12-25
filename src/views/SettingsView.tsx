@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
@@ -373,8 +373,12 @@ function About({ setError }: { setError: (s: string) => void }) {
     // Once: a check that fails must not start the next one.
     if (!u.checkedAt) checkForUpdates();
   }, []);
+  const shown = useRef("");
   useEffect(() => {
-    if (u.error && !u.failed) setError(u.error);
+    const now = u.failed ? "" : u.error;
+    // Gone once a later check works; other messages of the page are left alone.
+    if (now || shown.current) setError(now);
+    shown.current = now;
   }, [u.error, u.failed, setError]);
   const pct = u.progress && u.progress.total > 0 ? Math.round((u.progress.received / u.progress.total) * 100) : 0;
   return (
@@ -436,7 +440,7 @@ function About({ setError }: { setError: (s: string) => void }) {
         )}
       </section>
 
-      {u.newer.length > 0 && (
+      {u.newer.some((r) => r.notes) && (
         <section className="card">
           <h2>What's new since {u.current}</h2>
           {u.newer.map((r) => (

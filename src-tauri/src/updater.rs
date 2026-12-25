@@ -23,7 +23,7 @@ const PACKAGE_SUFFIX: &str = "-setup.exe";
 #[cfg(not(windows))]
 const PACKAGE_SUFFIX: &str = "_amd64.deb";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Release {
     pub tag: String,
     pub version: String,
@@ -76,27 +76,49 @@ fn releases_url() -> String {
 pub async fn check(current: String) -> Result<UpdateCheck, String> {
     let client = http()?;
     #[cfg(windows)]
-    let (method, limit) = ("installer", None::<Vec<u64>>);
+    let (method, store) = ("installer", None::<String>);
     // A snap only gets what its channel in the Snap Store has.
     #[cfg(not(windows))]
-    let (method, limit) = match crate::package::method() {
+    let (method, store) = match crate::package::method() {
         "snap" => match crate::package::store_version(&client).await? {
-            Some(v) => ("snap", Some(parse_version(&v))),
-            None => return Ok(UpdateCheck { current, method: "snap", newer: Vec::new() }),
+            Some(v) if parse_version(&v) > parse_version(&current) => ("snap", Some(v)),
+            _ => return Ok(UpdateCheck { current, method: "snap", newer: Vec::new() }),
         },
         method => (method, None),
     };
+    let newer = newer_than(&current, releases(&client).await, store)?;
+    Ok(UpdateCheck { current, method, newer })
+}
+
+/// `store`: the newer version the Snap Store has. GitHub then only tells what
+/// changed, and may as well not answer.
+fn newer_than(current: &str, releases: Result<Vec<Value>, String>, store: Option<String>) -> Result<Vec<Release>, String> {
+    let Some(version) = store else { return Ok(newer_in(&releases?, current, None)) };
+    let mut newer = newer_in(&releases.unwrap_or_default(), current, Some(&version));
+    if !newer.iter().any(|r| r.version == version) {
+        newer.insert(0, Release { tag: format!("v{version}"), version, ..Default::default() });
+    }
+    Ok(newer)
+}
+
+async fn releases(client: &reqwest::Client) -> Result<Vec<Value>, String> {
     let resp = client
         .get(releases_url())
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
         .map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(format!("GitHub answered {}", resp.status().as_u16()));
+    match resp.status().as_u16() {
+        200..=299 => resp.json().await.map_err(|e| e.to_string()),
+        403 | 429 => Err("GitHub has had too many requests from your internet connection. Try again in an hour".into()),
+        code => Err(format!("GitHub answered {code}")),
     }
-    let list: Vec<Value> = resp.json().await.map_err(|e| e.to_string())?;
-    let cur = parse_version(&current);
+}
+
+/// The releases after `current`, up to `limit`, newest first.
+fn newer_in(list: &[Value], current: &str, limit: Option<&str>) -> Vec<Release> {
+    let cur = parse_version(current);
+    let limit = limit.map(parse_version);
     let mut newer: Vec<Release> = list
         .iter()
         .filter(|r| !r.get("draft").and_then(|d| d.as_bool()).unwrap_or(false))
@@ -128,7 +150,7 @@ pub async fn check(current: String) -> Result<UpdateCheck, String> {
         })
         .collect();
     newer.sort_by(|a, b| parse_version(&b.version).cmp(&parse_version(&a.version)));
-    Ok(UpdateCheck { current, method, newer })
+    newer
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -283,7 +305,7 @@ fn hand_over(app: &AppHandle, path: &std::path::Path, total: u64) -> Result<(), 
 
 #[cfg(test)]
 mod tests {
-    use super::parse_version;
+    use super::{newer_than, parse_version};
 
     #[test]
     fn linux_package_numbers_sort_after_the_version_they_are_based_on() {
@@ -291,5 +313,18 @@ mod tests {
         assert!(parse_version("0.6.7-2") > parse_version("0.6.7-1"));
         assert!(parse_version("0.6.7-10") > parse_version("0.6.7-9"));
         assert!(parse_version("0.6.8-1") > parse_version("0.6.7-10"));
+    }
+
+    #[test]
+    fn the_snap_store_is_enough_to_know_of_a_version() {
+        let versions = |list, store: Option<&str>| {
+            newer_than("0.6.7-8", list, store.map(String::from)).map(|l| l.into_iter().map(|r| r.version).collect::<Vec<_>>())
+        };
+        let release = |tag: &str| serde_json::json!({ "tag_name": tag, "body": "x", "assets": [{ "name": "Downtify_amd64.deb" }, { "name": "x-setup.exe" }] });
+        let list = vec![release("v0.6.7-8"), release("v0.6.8"), release("v0.6.7-9")];
+        assert_eq!(versions(Ok(list.clone()), None).unwrap(), ["0.6.8", "0.6.7-9"]);
+        assert_eq!(versions(Ok(list), Some("0.6.7-9")).unwrap(), ["0.6.7-9"]);
+        assert_eq!(versions(Err("refused".into()), Some("0.6.7-9")).unwrap(), ["0.6.7-9"]);
+        assert!(versions(Err("refused".into()), None).is_err());
     }
 }
