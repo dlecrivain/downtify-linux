@@ -25,8 +25,9 @@ function load(): Record<string, Pending> {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) || "{}") as Record<string, Pending>;
     const now = Date.now();
-    for (const k of Object.keys(all)) if (now - all[k].at > WEEK || all[k].state === "liked") delete all[k];
-    return all;
+    const keep = Object.values(all).filter((p) => now - p.at <= WEEK && p.state !== "liked");
+    // The key is worked out again: how titles are compared can change between versions.
+    return Object.fromEntries(keep.map((p) => [p, songKey(p.title, p.artist)] as const).map(([p, key]) => [key, { ...p, key }]));
   } catch {
     return {};
   }

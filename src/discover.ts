@@ -4,6 +4,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { Track, api } from "./api";
+import { fold } from "./fold";
 import { soundUrl } from "./platform";
 
 /** A song row as the server's search / similar / chart / resolve endpoints return it. */
@@ -46,13 +47,15 @@ export function discoverApi<T = unknown>(method: "GET" | "POST" | "DELETE", path
 }
 
 const enc = encodeURIComponent;
+/** Title or artist as compared: no capitals, accents, brackets or signs, in
+ *  any script. One made of nothing else ("(…)", "???") stays as it is. */
 const norm = (s: string) =>
-  s
-    .toLowerCase()
+  fold(s)
+    .normalize("NFC")
     .replace(/\(.*?\)|\[.*?\]/g, "")
     .replace(/ - .*$/, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim() || s.trim().toLowerCase();
 
 export const songArtist = (s: OnlineSong) => (s.artists && s.artists.length ? s.artists.join(", ") : s.artist || "");
 const firstArtist = (s: string) => norm(s.split(/[;,&]| feat\.| ft\./i)[0] || "");
