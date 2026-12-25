@@ -229,14 +229,16 @@ pub fn replace_playlists(conn: &mut Connection, lists: &[Playlist]) -> Result<()
     tx.execute("DELETE FROM playlists", [])
         .map_err(|e| e.to_string())?;
     {
+        // The server tells playlists apart by name but can list two with the same
+        // one (from two folders): keep one, the user's own if there is one.
         let mut ins = tx
             .prepare(
-                "INSERT INTO playlists(name, liked, manual, count, cover, track_ids,
+                "INSERT OR IGNORE INTO playlists(name, liked, manual, count, cover, track_ids,
                                        owner, visibility, mine, followed, shared_with_me, is_new, shared_with)
                  VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             )
             .map_err(|e| e.to_string())?;
-        for p in lists {
+        for p in lists.iter().filter(|p| p.mine).chain(lists.iter().filter(|p| !p.mine)) {
             ins.execute(params![
                 p.name,
                 p.liked as i64,
@@ -906,6 +908,24 @@ mod tests {
         let got: Vec<String> = q.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
         assert_eq!(got, ["a", "b", "c"]);
         drop(q);
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn two_playlists_of_one_name() {
+        let path = std::env::temp_dir().join(format!("downtify-lists-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut conn = open(&path).unwrap();
+        let lists: Vec<Playlist> = serde_json::from_value(serde_json::json!([
+            { "name": "Mix", "mine": false, "track_ids": ["a"] },
+            { "name": "Mix", "mine": true, "track_ids": ["b"] },
+            { "name": "Other", "mine": true, "track_ids": [] },
+        ]))
+        .unwrap();
+        replace_playlists(&mut conn, &lists).unwrap();
+        assert_eq!(list_playlists(&conn).unwrap().len(), 2);
+        assert_eq!(playlist_track_ids(&conn, "Mix").unwrap(), ["b"]);
         drop(conn);
         let _ = std::fs::remove_file(&path);
     }
