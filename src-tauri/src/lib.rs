@@ -191,7 +191,6 @@ pub fn run() {
             commands::set_start_with_windows,
             commands::quit_app,
             commands::request_download,
-            commands::check_app_update,
             commands::check_updates,
             commands::install_update,
             commands::set_tray_tooltip,

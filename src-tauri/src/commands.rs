@@ -1255,38 +1255,6 @@ pub async fn request_download(state: State<'_, AppState>, url: String, song: Opt
     }
 }
 
-#[derive(Serialize)]
-pub struct UpdateInfo {
-    pub current: String,
-    pub latest: String,
-    pub newer: bool,
-    pub url: String,
-}
-
-/// Compare the running version with the newest GitHub release.
-#[tauri::command]
-pub async fn check_app_update() -> Result<UpdateInfo, String> {
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("DowntifyDesktop/", env!("CARGO_PKG_VERSION")))
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let v: Value = client
-        .get("https://api.github.com/repos/mrcool5556/downtify-windows/releases/latest")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    let tag = v.get("tag_name").and_then(|t| t.as_str()).unwrap_or("").trim_start_matches('v').to_string();
-    let url = v.get("html_url").and_then(|t| t.as_str()).unwrap_or("https://github.com/mrcool5556/downtify-windows/releases").to_string();
-    let parse = |s: &str| -> Vec<u64> { s.split('.').filter_map(|p| p.parse().ok()).collect() };
-    let newer = !tag.is_empty() && parse(&tag) > parse(&current);
-    Ok(UpdateInfo { current, latest: tag, newer, url })
-}
-
 // ── Mini player ─────────────────────────────────────────────────────────
 
 /// Switch between the full window and the mini player.

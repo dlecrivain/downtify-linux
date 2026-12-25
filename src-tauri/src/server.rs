@@ -57,8 +57,6 @@ pub struct PairServer {
 pub struct PairUser {
     #[serde(default)]
     pub username: String,
-    #[serde(default)]
-    pub role: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
