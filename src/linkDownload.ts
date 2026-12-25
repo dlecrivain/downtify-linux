@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Track, api, playerApi, playlistsApi } from "./api";
 import { OnlineSong, discoverApi, invalidateLibraryIndex, libraryIndex, songArtist, songKey } from "./discover";
 import { likeBus } from "./likeBus";
+import { lookSoon } from "./serverQueue";
 
 export type LinkKind = "playlist" | "album";
 
@@ -223,7 +224,10 @@ export async function startLink(url: string): Promise<void> {
     job.phase = count > 0 ? "running" : "finished";
     if (count === 0) job.finishedAt = Date.now();
     put(job);
-    if (count > 0) pollSoon(1500);
+    if (count > 0) {
+      pollSoon(1500);
+      lookSoon();
+    }
   } catch (e) {
     put({ ...job, phase: "failed", error: String(e).replace(/^Error: /, "") });
     throw e;

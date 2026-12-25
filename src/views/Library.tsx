@@ -26,7 +26,8 @@ import { addToLibraryAndSay, saveAndLike } from "../saveLike";
 import { DensityPicker, useLayout } from "../layout";
 import { DownloadButton } from "../components/DownloadButton";
 import { Downloads } from "./Downloads";
-import { downloadsApi, localBus, useDownloads } from "../downloads";
+import { downloadsApi, localBus } from "../downloads";
+import { lookSoon, useActiveDownloads } from "../serverQueue";
 import { MenuItem, useContextMenu } from "../components/ContextMenu";
 import { navBus } from "../navBus";
 import { DiscoverIcon } from "../components/Icons";
@@ -150,6 +151,7 @@ export function Library({
     try {
       const r = await discoverApi<{ count?: number } | null>("POST", "/api/download/batch", { songs: collSongs, generate_m3u: false, skip_if_in_library: true });
       const n = r?.count ?? collSongs.length;
+      lookSoon();
       setNotice(n ? `Asked the server to add ${n} song${n === 1 ? "" : "s"}. They appear after the next sync.` : "All these songs are already in your library.");
     } catch (e) {
       setNotice(String(e));
@@ -327,8 +329,7 @@ export function Library({
       }),
     [reloadPlaylists],
   );
-  const downloads = useDownloads();
-  const activeDownloads = downloads.filter((d) => d.status === "queued" || d.status === "downloading").length;
+  const activeDownloads = useActiveDownloads();
 
   useEffect(() => {
     if (!notice) return;
@@ -1018,12 +1019,14 @@ export function Library({
           />
         ) : section === "downloads" ? (
           <Downloads
-            renderTable={(local, rowMark) => (
+            online={online}
+            renderTable={(local, rowMark, rowState) => (
               <TrackTable
                 tracks={local}
                 rowMark={rowMark}
+                rowState={rowState}
                 online={online}
-                showAlbum
+                showAlbum={false}
                 onPlay={(i, list) => player.playList(list, i, { section: "downloads", scope: {}, search: "", localOnly: true })}
                 env={{ ...env, currentPlaylist: undefined }}
                 openMenu={ctx.open}
@@ -1940,10 +1943,13 @@ function TrackTable({
   addToPlaylist,
   removeFromPlaylist,
   rowMark,
+  rowState,
 }: ListProps & {
   showAlbum: boolean;
   /** Extra look for some rows (the Downloads page's progress and "just finished" marks). */
   rowMark?: (t: Track) => { className: string; pct?: number } | undefined;
+  /** One more column, "Status" (the Downloads page). */
+  rowState?: (t: Track) => React.ReactNode;
   compact?: boolean;
   /** Show each song's place in the list (playlists). */
   numbered?: boolean;
@@ -2068,6 +2074,7 @@ function TrackTable({
                 Album{arrow("album")}
               </th>
             )}
+            {rowState && <th className="c-state">Status</th>}
             <th className="c-like"></th>
             <th className="c-dl"></th>
             <th {...sortable("duration")} className={`c-dur ${sortable("duration").className}`}>
@@ -2170,6 +2177,7 @@ function TrackTable({
                   )}
                 </td>
               )}
+              {rowState && <td className="c-state">{rowState(t)}</td>}
               <td className="c-like">
                 <button
                   className={`icon heart ${t.liked ? "on" : ""}`}

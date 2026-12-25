@@ -125,6 +125,7 @@ export function toTrack(s: OnlineSong, idx?: Map<string, Track>): Track {
     local_path: null,
     liked: false,
     orphaned: false,
+    downloaded_at: 0,
     online: { cover: s.cover_url ?? "", video_id: vid, preview: s.preview_url || undefined, song: s },
   } as Track;
 }

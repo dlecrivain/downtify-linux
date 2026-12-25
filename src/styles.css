@@ -1140,6 +1140,7 @@ button.icon.dl svg {
   font-size: 12px;
 }
 .badge {
+  align-self: center;
   margin-left: auto;
   background: var(--accent);
   color: var(--on-accent);
@@ -3868,4 +3869,68 @@ table.tracks tbody tr:hover:not(.selected):not(.current) td {
 }
 .queue-list li:not(.current) .rowbtn:hover {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+/* ── Downloads: where each song stands ────────────────────────────── */
+.dl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dl-status small {
+  color: var(--fg-2);
+}
+.dl-pill {
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--fg-2);
+}
+.dl-pill.downloading {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.dl-pill.done {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--fg);
+}
+.dl-pill.failed {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--fg);
+}
+.dl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 14px;
+}
+.dl-filters button {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.dl-filters button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.dl-filters small {
+  opacity: 0.7;
+}
+.server-dl {
+  margin-bottom: 26px;
+}
+.server-dl .row-art {
+  flex-shrink: 0;
+}
+.server-dl .dl-act {
+  width: 62px;
+  text-align: right;
+}
+table.tracks th.c-state,
+table.tracks td.c-state {
+  width: 190px;
 }

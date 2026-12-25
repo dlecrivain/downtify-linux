@@ -40,6 +40,8 @@ pub struct Progress {
     pub error: String,
     pub title: String,
     pub artist: String,
+    /// When it finished or failed; 0 before.
+    pub at: u64,
 }
 
 #[derive(Default)]
@@ -111,6 +113,7 @@ pub fn enqueue(app: &AppHandle, ids: Vec<String>) -> usize {
                 error: String::new(),
                 title,
                 artist,
+                at: 0,
             };
             fresh.push(p.clone());
             g.states.insert(id.clone(), p);
@@ -172,7 +175,10 @@ fn pump(app: &AppHandle) {
                 let mut g = state.downloads.lock().unwrap();
                 g.active -= 1;
                 g.cancel.remove(&id);
-                let p = g.states.get_mut(&id);
+                let mut p = g.states.get_mut(&id);
+                if let Some(p) = p.as_mut() {
+                    p.at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                }
                 match (&result, p) {
                     (Ok(()), Some(p)) => {
                         p.status = Status::Done;

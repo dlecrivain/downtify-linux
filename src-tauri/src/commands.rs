@@ -1560,6 +1560,24 @@ pub async fn cancel_downloads(state: State<'_, AppState>, song_ids: Vec<String>)
     Ok(removed)
 }
 
+/// Take the finished songs off the server's download list, for every device.
+/// Needs the sign-in, like every change to it. Returns how many went.
+#[tauri::command]
+pub async fn clear_server_downloads(state: State<'_, AppState>) -> Result<u64, String> {
+    let session = settings::load_web_session().ok_or_else(|| "Sign in under Settings \u{2192} Server to clear the list".to_string())?;
+    let v = client_for(&state)?
+        .web_json(&session, reqwest::Method::DELETE, "/api/queue/completed", None)
+        .await
+        .map_err(|e| match e {
+            ApiError::Unpaired => {
+                settings::clear_web_session();
+                "Your sign-in expired. Sign in again under Settings \u{2192} Server to clear the list".to_string()
+            }
+            other => String::from(other),
+        })?;
+    Ok(v.get("removed").and_then(|n| n.as_u64()).unwrap_or(0))
+}
+
 fn urlencoding_component(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {

@@ -197,6 +197,7 @@ pub fn run() {
             commands::update_tray,
             commands::discover_api,
             commands::cancel_downloads,
+            commands::clear_server_downloads,
             commands::set_mini,
             commands::set_mini_pinned,
             commands::set_mini_opacity,

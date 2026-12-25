@@ -8,6 +8,7 @@ import { OnlineSong, invalidateLibraryIndex, libraryIndex, requestDownload, song
 import { likeBus } from "./likeBus";
 import { notify } from "./notice";
 import { player } from "./player/store";
+import { lookSoon } from "./serverQueue";
 
 type State = "saving" | "waiting" | "liked" | "failed";
 interface Pending {
@@ -58,6 +59,7 @@ const LOOK_AGAIN_MS = 60_000;
 /** Have the server download an online song. Only then can it go to a playlist
  *  or to this PC. False: the server is still downloading it. */
 export async function addToLibrary(t: Track): Promise<boolean> {
+  lookSoon();
   const arrived = await requestDownload(t.online!.song as OnlineSong);
   if (arrived) requestSync();
   else setTimeout(requestSync, LOOK_AGAIN_MS);

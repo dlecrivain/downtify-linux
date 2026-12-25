@@ -62,6 +62,8 @@ export interface Track {
   local_path: string | null;
   liked: boolean;
   orphaned: boolean;
+  /** When it was downloaded to this PC (unix seconds); 0 if the file was there before. */
+  downloaded_at: number;
   /** Set for songs from outside the library (Discover, online search). */
   online?: { cover: string; video_id?: string; preview?: string; song: unknown };
   /** Queue entries only: a similar song the player added itself, after the
@@ -182,6 +184,18 @@ export function fmtAgo(unix: number): string {
 export function fmtWhen(unix: number): string {
   if (!unix) return "never";
   return new Date(unix * 1000).toLocaleString();
+}
+
+/** Date and time, short: "Today 14:05", "24 Dec, 14:05". */
+export function fmtDay(unix: number): string {
+  if (!unix) return "";
+  const d = new Date(unix * 1000);
+  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (daysAgo === 0) return `Today ${time}`;
+  if (daysAgo === 1) return `Yesterday ${time}`;
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" })}, ${time}`;
 }
 
 // ── Player ───────────────────────────────────────────────────────────────

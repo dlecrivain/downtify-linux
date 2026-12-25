@@ -24,6 +24,7 @@ import { LinkCards } from "./components/LinkCard";
 import { applyLinkTargets, collectionLink, linkTargetsWaiting, startLink } from "./linkDownload";
 import type { Track } from "./api";
 import { isLinux } from "./platform";
+import { lookSoon, setQueueOnline } from "./serverQueue";
 
 const LIST_SECTIONS = new Set(["tracks", "albums", "playlists", "search"]);
 
@@ -185,6 +186,7 @@ export default function App() {
     const started = Date.now() / 1000;
     setQuery("");
     setNotice("Downloading on the server…");
+    lookSoon();
     let file: unknown;
     try {
       file = await invoke("request_download", { url });
@@ -231,6 +233,7 @@ export default function App() {
   }
 
   const online = !!status?.online;
+  useEffect(() => setQueueOnline(online && !!status?.paired), [online, status?.paired]);
 
   const setMini = useCallback((on: boolean) => {
     invoke<Settings>("set_mini", { on }).then(setSettings).catch(() => {});

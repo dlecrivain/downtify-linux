@@ -18,6 +18,8 @@ export interface Progress {
   error: string;
   title: string;
   artist: string;
+  /** When it finished or failed (unix seconds); 0 before. */
+  at: number;
 }
 
 export const downloadsApi = {

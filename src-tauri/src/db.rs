@@ -588,9 +588,11 @@ pub struct Track {
     pub local_path: Option<String>,
     pub liked: bool,
     pub orphaned: bool,
+    /// When it was downloaded to this PC; 0 if the file was there before.
+    pub downloaded_at: i64,
 }
 
-const TRACK_SELECT: &str = "SELECT t.json, l.path, (k.track_id IS NOT NULL), t.orphaned
+const TRACK_SELECT: &str = "SELECT t.json, l.path, (k.track_id IS NOT NULL), t.orphaned, COALESCE(l.downloaded_at, 0)
     FROM tracks t
     LEFT JOIN local_files l ON l.track_id = t.id
     LEFT JOIN likes k ON k.track_id = t.id";
@@ -605,6 +607,7 @@ fn row_to_track(r: &rusqlite::Row) -> rusqlite::Result<Track> {
         local_path,
         liked,
         orphaned,
+        downloaded_at: r.get(4)?,
     })
 }
 
