@@ -1,8 +1,8 @@
 name: Linux app
 
 # Pull requests and main: tests and packages to try.
-# Tags like v0.6.7-1: the same, then the Debian package is published in
-# Releases and the snap in the Snap Store. Tags like snap-0.6.7-1-r2 only send
+# Tags like v0.6.8: the same, then the Debian package is published in
+# Releases and the snap in the Snap Store. Tags like snap-0.6.8-r2 only send
 # the snap again, for a fix that concerns nothing else.
 on:
   pull_request:

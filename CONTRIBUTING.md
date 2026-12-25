@@ -32,14 +32,14 @@ By contributing, you agree that your work is published under the [AGPL-3.0](LICE
 
 ## Publishing a version (maintainer)
 
-The version is the one of the original app plus a Linux number: `0.6.7-1`, then `0.6.7-2`, then `0.6.8-1`.
+The Linux version has its own numbers: `0.6.8`, then `0.6.9`. The first ones were the version of the original app plus a Linux number, up to `0.6.7-9`. Every new number must sort above the last one (`dpkg --compare-versions`), or the app does not offer it.
 
 1. Set `version` in `src-tauri/tauri.linux.conf.json` and commit it to `main`.
 2. Create the tag; its message becomes the release notes:
 
    ```bash
-   git tag -a v0.6.7-2 -m "What changed"
-   git push origin v0.6.7-2
+   git tag -a v0.6.8 -m "What changed"
+   git push origin v0.6.8
    ```
 
-GitHub builds the packages, publishes the Debian one in [Releases](https://github.com/dlecrivain/downtify-linux/releases) and sends the snap to the `edge` channel of the Snap Store. If the tests fail, nothing is published. To send only the snap again, use a tag like `snap-0.6.7-2-r2`. Once the snap has been tried, `snapcraft release downtify-desktop <revision> stable` makes it public.
+GitHub builds the packages, publishes the Debian one in [Releases](https://github.com/dlecrivain/downtify-linux/releases) and sends the snap to the `edge` channel of the Snap Store. If the tests fail, nothing is published. To send only the snap again, use a tag like `snap-0.6.8-r2`. Once the snap has been tried, `snapcraft release downtify-desktop <revision> stable` makes it public.

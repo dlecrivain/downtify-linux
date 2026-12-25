@@ -52,7 +52,7 @@ snapd looks for new versions four times a day (`snap refresh --time`). It does n
 
 ### Limits
 
-- The music folder must be inside the home folder, and not in a hidden one. Other disks are not reachable.
+- The music folder must be inside the home folder, and not in a hidden one. Other disks are not reachable. The same goes for songs to import.
 - **Show in the file manager** opens the folder of the song without selecting the file.
 - Settings and library index are the snap's own, in `~/snap/downtify-desktop/`: pair the app again when you change from the Debian package to the snap or back.
 - In a terminal, messages such as `Could not open /sys/class/dmi/id/chassis_type: Permission denied` come from the confinement and are harmless.
@@ -60,6 +60,19 @@ snapd looks for new versions four times a day (`snap refresh --time`). It does n
 ### Channels
 
 Every published version goes to `edge`. A version that has been tried moves to `stable`, see [CONTRIBUTING.md](../CONTRIBUTING.md#publishing-a-version-maintainer).
+
+## Songs from this PC
+
+**File → Import songs** (Ctrl+O) and **Import a folder** (Ctrl+Shift+O) add music that is already on the computer. The files are neither copied nor changed. Title, artist, album and cover come from their tags; without tags, from the file name (`Artist - Title`) and a picture such as `cover.jpg` in the same folder.
+
+- When the library already has the song, with the same names and length, it plays from this file and is not listed twice.
+- Other songs are marked **imported**. A Downtify server takes no songs from its clients, so they stay on this PC: they can be played and liked, but not put in a playlist or heard on a phone. When the server gets such a song later, it takes the place of the imported one and keeps the like.
+- **Take out of the library** in the menu of a song leaves the file alone. A song whose file was deleted disappears at the next start; one on a disk that is not plugged in stays.
+- Read are FLAC, MP3, M4A, Ogg, Opus and WAV files. Hidden files and folders are left out.
+
+## Download states
+
+The **Downloads** menu and page list two things: what the server downloads from the internet, and what is copied to this PC. The server does not tell when a song was finished. The app notes the time when it sees it happen; for older songs it shows when they joined the library. Taking a song off the server's list needs the sign-in with your Downtify account.
 
 ## Downloaded songs
 

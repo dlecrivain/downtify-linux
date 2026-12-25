@@ -21,10 +21,13 @@
 <p align="center">
   <img src="docs/screenshots/linux-home.png" alt="Downtify on ZorinOS: Home with recently added albums and songs, playlists in the sidebar and the player bar" width="860">
 </p>
-<p align="center"><sub>Downtify on ZorinOS 18, with a demo library.</sub></p>
+<p align="center">
+  <img src="docs/screenshots/linux-downloads.png" alt="The Downloads page: songs in progress, waiting and finished, on the server and on this PC" width="860">
+</p>
+<p align="center"><sub>Home and Downloads, with a demo library.</sub></p>
 
 > [!NOTE]
-> This is an unofficial Linux version of [Downtify for Windows](https://github.com/mrcool5556/downtify-windows), currently based on its release 0.6.7. It is a client only: you need a running Downtify server.
+> This is an unofficial Linux version of [Downtify for Windows](https://github.com/mrcool5556/downtify-windows), based on its release 0.6.7. From 0.6.8 on, the Linux version has its own version numbers. It is a client only: you need a running Downtify server.
 
 ## Compatibility
 
@@ -38,6 +41,8 @@
 
 - 🎵 **Play** your music from a local file when there is one, otherwise streamed from the server, with queue, shuffle, repeat and likes
 - 📥 **Download** songs or whole playlists as ordinary tagged files that other players can use
+- 📊 **See where downloads stand**, on the server and on this PC: in progress, waiting, finished or failed, and since when
+- 📂 **Import** songs you already have on this PC: they play next to your library and stay where they are
 - ✈️ **Offline mode**: browse your library and play downloaded songs without the server
 - 🔎 **Discover** artists, albums and playlists, with *Like this* and *Start radio*
 - 📝 **Lyrics**, synced with the song when available
@@ -112,6 +117,9 @@ On Windows? Take the [original app](https://github.com/mrcool5556/downtify-windo
 | Installing a new version | In one click | In one click and your password; the snap updates by itself |
 | Mini player always on top | ✅ | On Wayland, use the window menu (Alt+Space) |
 | Taskbar preview buttons | ✅ | ❌ no equivalent |
+| Importing songs from this PC | ❌ | ✅ |
+| Menus (File, Downloads, Settings, Help) | ❌ | ✅ |
+| State of the server's downloads | On its web page | In the app |
 | Closing the window | Hides to the tray | Quits (can be changed in Settings) |
 
 ## The window stays empty?
@@ -126,6 +134,7 @@ If the window shows nothing and `WebKitWebProcess` uses a full CPU core, a font 
 | Library index | `~/.local/share/dev.george.downtify/library.sqlite` | The same path under `~/snap/downtify-desktop/current/` |
 | Covers | `~/.cache/dev.george.downtify/` | The same path under `~/snap/downtify-desktop/common/` |
 | Downloaded music | `Downtify` inside your Music folder (can be changed) | The same folder |
+| Imported songs | Where they were | Where they were |
 | Access key | Your desktop keyring | Your desktop keyring |
 
 ## Build it yourself
