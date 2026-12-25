@@ -356,7 +356,7 @@ pub(crate) async fn serve_online(app: &AppHandle, video_id: &str, range: Option<
         return Err(StatusCode::BAD_REQUEST);
     }
     let state = app.state::<AppState>();
-    let client = client_for(&state).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let client = client_for(&state).and_then(|c| c.for_songs()).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let mut req = client.get(&format!("/api/stream/file?video_id={video_id}"));
     if let Some(r) = range {
         req = req.header(header::RANGE, r);

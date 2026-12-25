@@ -130,13 +130,14 @@ pub fn normalize_base(input: &str) -> String {
     s
 }
 
-fn http(timeout: Duration) -> Result<reqwest::Client, String> {
+fn builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(4))
-        .timeout(timeout)
         .user_agent(concat!("DowntifyDesktop/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| e.to_string())
+}
+
+fn http(timeout: Duration) -> Result<reqwest::Client, String> {
+    builder().timeout(timeout).build().map_err(|e| e.to_string())
 }
 
 pub(crate) async fn read_error(resp: reqwest::Response) -> String {
@@ -295,6 +296,13 @@ impl Client {
             base: base.to_string(),
             token: token.to_string(),
         })
+    }
+
+    /// The same client for whole songs, which take as long as the connection
+    /// needs: it only gives up when nothing arrives for 90 seconds.
+    pub fn for_songs(self) -> Result<Self, String> {
+        let http = builder().read_timeout(Duration::from_secs(90)).build().map_err(|e| e.to_string())?;
+        Ok(Self { http, ..self })
     }
 
     /// A request as the signed-in browser session (playlist editing).

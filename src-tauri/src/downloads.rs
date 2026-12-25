@@ -254,7 +254,7 @@ async fn download_one(app: &AppHandle, id: &str, cancel: Arc<std::sync::atomic::
     }
 
     let mut resume_from = tokio::fs::metadata(&part_path).await.map(|m| m.len()).unwrap_or(0);
-    let client = client_for(&state)?;
+    let client = client_for(&state)?.for_songs()?;
     let resp = loop {
         let mut req = client.get(&format!("/api/v1/tracks/{id}/stream?download=true"));
         if resume_from > 0 {
@@ -303,7 +303,7 @@ async fn download_one(app: &AppHandle, id: &str, cancel: Arc<std::sync::atomic::
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("cancelled".into());
         }
-        let chunk = chunk.map_err(|e| e.to_string())?;
+        let chunk = chunk.map_err(|_| "Connection lost. Retry carries on from where it stopped".to_string())?;
         file.write_all(&chunk).await.map_err(|e| format!("Cannot write file: {e}"))?;
         received += chunk.len() as u64;
         if last_emit.elapsed().as_millis() >= 250 {
