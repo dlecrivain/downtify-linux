@@ -103,7 +103,7 @@ code.path {
   color: var(--accent);
 }
 .error {
-  color: #ffb4b6;
+  color: color-mix(in srgb, var(--danger) 45%, var(--fg));
   background: rgba(229, 72, 77, 0.15);
   border: 1px solid rgba(229, 72, 77, 0.4);
   border-radius: 6px;
