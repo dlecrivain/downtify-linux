@@ -33,7 +33,11 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            let Ok((stream, _)) = listener.accept().await else { continue };
+            let Ok((stream, _)) = listener.accept().await else {
+                // Out of file handles, for one: give it time to pass.
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                continue;
+            };
             let (app, secret) = (app.clone(), secret.clone());
             // The player hangs up when it skips or seeks: not worth reporting.
             tauri::async_runtime::spawn(async move { answer(&app, stream, &secret).await.ok() });
