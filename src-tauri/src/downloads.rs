@@ -253,19 +253,28 @@ async fn download_one(app: &AppHandle, id: &str, cancel: Arc<std::sync::atomic::
         }
     }
 
-    let resume_from = tokio::fs::metadata(&part_path).await.map(|m| m.len()).unwrap_or(0);
+    let mut resume_from = tokio::fs::metadata(&part_path).await.map(|m| m.len()).unwrap_or(0);
     let client = client_for(&state)?;
-    let mut req = client.get(&format!("/api/v1/tracks/{id}/stream?download=true"));
-    if resume_from > 0 {
-        req = req.header("Range", format!("bytes={resume_from}-"));
-    }
-    let resp = req.send().await.map_err(|e| {
-        if e.is_connect() || e.is_timeout() {
-            "Server unreachable".to_string()
-        } else {
-            e.to_string()
+    let resp = loop {
+        let mut req = client.get(&format!("/api/v1/tracks/{id}/stream?download=true"));
+        if resume_from > 0 {
+            req = req.header("Range", format!("bytes={resume_from}-"));
         }
-    })?;
+        let resp = req.send().await.map_err(|e| {
+            if e.is_connect() || e.is_timeout() {
+                "Server unreachable".to_string()
+            } else {
+                e.to_string()
+            }
+        })?;
+        // 416: nothing left to send after what the `.part` holds. It may be
+        // complete or from another version of the file, so start over.
+        if resume_from > 0 && resp.status().as_u16() == 416 {
+            resume_from = 0;
+            continue;
+        }
+        break resp;
+    };
     let status = resp.status();
     if status.as_u16() == 401 {
         return Err("This device is no longer paired".into());
