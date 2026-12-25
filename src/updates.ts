@@ -43,7 +43,7 @@ function set(patch: Partial<UpdateState>) {
 
 export async function checkForUpdates() {
   if (state.checking) return;
-  set({ checking: true, error: "" });
+  set({ checking: true, error: "", failed: false });
   try {
     const r = await invoke<Pick<UpdateState, "current" | "method" | "newer">>("check_updates");
     set({ ...r, checkedAt: Date.now() });

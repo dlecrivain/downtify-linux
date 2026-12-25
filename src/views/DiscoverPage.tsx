@@ -13,6 +13,7 @@ export function DiscoverPage({ online, openMenu }: { online: boolean; openMenu: 
 
   useEffect(() => {
     if (!online) return;
+    setErrors({});
     if (!discoverCache.artists)
       newArtists()
         .then((a) => {

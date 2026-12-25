@@ -43,7 +43,14 @@ export function SettingsView({ tab, setTab, settings, summary, onSettings, onRes
     <div className="settings-page">
       <nav className="settings-nav">
         {TABS.map(([k, label]) => (
-          <button key={k} className={current === k ? "active" : ""} onClick={() => setTab(k)}>
+          <button
+            key={k}
+            className={current === k ? "active" : ""}
+            onClick={() => {
+              setError("");
+              setTab(k);
+            }}
+          >
             {label}
           </button>
         ))}
