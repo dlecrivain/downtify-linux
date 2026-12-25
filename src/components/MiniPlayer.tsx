@@ -24,6 +24,7 @@ export function MiniPlayer({ settings, online, onSettings, onRestoreFull }: Prop
   const p = { ...usePlayer(), ...usePlayerProgress() };
   const { player, current } = p;
   const [coverOk, setCoverOk] = useState(true);
+  useEffect(() => setCoverOk(true), [current?.id]);
   const fadeTimer = useRef<number | undefined>(undefined);
   const ctx = useContextMenu();
   const [strip, setStrip] = useState(false);

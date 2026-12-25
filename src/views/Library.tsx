@@ -853,8 +853,8 @@ export function Library({
               ←
             </button>
           ) : null}
-          {scope.album && scope.album.cover_track_id ? <img className="head-art" src={coverUrl(scope.album.cover_track_id, 150)} alt="" /> : null}
-          {headerPlaylist ? <PlaylistArt p={headerPlaylist} size={30} /> : null}
+          {scope.album && <HeadArt key={scope.album.cover_track_id} trackId={scope.album.cover_track_id} />}
+          {headerPlaylist ? <PlaylistArt key={headerPlaylist.name} p={headerPlaylist} size={30} /> : null}
           <h2
             className={headerPlaylist || scope.album ? "has-menu" : ""}
             title={headerPlaylist || scope.album ? "Right-click for options" : undefined}
@@ -1373,6 +1373,13 @@ function RowArt({ track }: { track: Track }) {
   const [failed, setFailed] = useState(false);
   if (!track.has_cover || failed) return <div className="row-art">♫</div>;
   return <img className="row-art" src={artFor(track, 150)} alt="" loading="lazy" onError={() => setFailed(true)} />;
+}
+
+/** The open album's cover, next to its name; nothing when it has none. */
+function HeadArt({ trackId }: { trackId: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!trackId || failed) return null;
+  return <img className="head-art" src={coverUrl(trackId, 150)} alt="" onError={() => setFailed(true)} />;
 }
 
 function AlbumArt({ trackId }: { trackId: string }) {

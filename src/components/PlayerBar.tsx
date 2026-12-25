@@ -17,6 +17,7 @@ export function PlayerBar({ online, onReveal, onMini }: { online: boolean; onRev
   const { player, current } = p;
   const [likeBusy, setLikeBusy] = useState(false);
   const [coverOk, setCoverOk] = useState(true);
+  useEffect(() => setCoverOk(true), [current?.id]);
   const ctx = useContextMenu();
   const [playlists, setPlaylists] = useState2<PlaylistSummary[]>([]);
   useEffect(() => {
