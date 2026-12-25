@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { useDownloads } from "../downloads";
+import { importSongs } from "../importSongs";
 import { nav } from "../nav";
 import { notify } from "../notice";
 import { fileManager, sourceUrl } from "../platform";
@@ -41,6 +42,9 @@ export function MenuBar({ online, syncing, onSync, onShortcuts }: { online: bool
 
   const items: Record<string, MenuItem[]> = {
     File: [
+      { label: "Import songs…", hint: "Ctrl+O", onClick: () => importSongs(false) },
+      { label: "Import a folder…", hint: "Ctrl+Shift+O", onClick: () => importSongs(true) },
+      { separator: true },
       { label: `Show the music folder in ${fileManager}`, onClick: () => api.openMusicFolder().catch(say) },
       { label: syncing ? "Syncing…" : "Sync with the server", disabled: !online || syncing, onClick: onSync },
       { separator: true },

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { artFor, coverUrl, fmtDuration, playerApi } from "../api";
+import { artFor, canLike, coverUrl, fmtDuration, playerApi } from "../api";
 import { usePlayer, usePlayerProgress } from "../player/usePlayer";
 import { likeBus } from "../likeBus";
 import { useTaskProgress } from "../taskProgress";
@@ -51,7 +51,7 @@ export function PlayerBar({ online, onReveal, onMini }: { online: boolean; onRev
   const task = useTaskProgress();
   const pendingLike = usePendingLike(current);
   async function toggleLike() {
-    if (!current || likeBusy || !online) return;
+    if (!current || likeBusy || !canLike(current, online)) return;
     if (current.online) {
       await saveAndLike(current);
       return;
@@ -74,9 +74,9 @@ export function PlayerBar({ online, onReveal, onMini }: { online: boolean; onRev
       {ctx.menu}
       <div
         className="pb-track"
-        draggable={!!current && !current.online}
-        onDragStart={(e) => current && !current.online && startDrag(e, [current])}
-        title={current && !current.online ? "Drag onto a playlist to add it" : undefined}
+        draggable={!!current && !current.online && !current.imported}
+        onDragStart={(e) => current && !current.online && !current.imported && startDrag(e, [current])}
+        title={current && !current.online && !current.imported ? "Drag onto a playlist to add it" : undefined}
         onContextMenu={(e) => current && ctx.open(e, trackMenu([current], env, { playFirst: () => player.play(), addToPlaylist }))}>
         {current ? (
           <>
@@ -123,9 +123,9 @@ export function PlayerBar({ online, onReveal, onMini }: { online: boolean; onRev
             <button
               className={`icon heart k-status k-heart ${current.liked || pendingLike?.state === "liked" ? "on" : ""}`}
               onClick={toggleLike}
-              disabled={!online || likeBusy || (!!current.online && !!pendingLike && pendingLike.state !== "failed")}
+              disabled={!canLike(current, online) || likeBusy || (!!current.online && !!pendingLike && pendingLike.state !== "failed")}
               title={
-                !online
+                !canLike(current, online)
                   ? "Likes need the server"
                   : current.online
                     ? pendingLike?.state === "liked"

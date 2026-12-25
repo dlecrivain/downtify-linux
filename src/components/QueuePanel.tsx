@@ -4,7 +4,7 @@ import { usePlayer } from "../player/usePlayer";
 import { likeBus } from "../likeBus";
 import { MenuItem, useContextMenu } from "../components/ContextMenu";
 import { trackMenu } from "../views/Library";
-import { api } from "../api";
+import { api, canLike } from "../api";
 import { OnlineList, RowHeart } from "./OnlineList";
 import { OnlineSong, libraryIndex, similarTo, songArtist, songKey, toTrack } from "../discover";
 
@@ -206,7 +206,7 @@ export function QueuePanel({ online }: { online: boolean }) {
                   <span className="q-end">
                     <button
                       className={`icon heart ${t.liked ? "on" : ""}`}
-                      disabled={!online}
+                      disabled={!canLike(t, online)}
                       onClick={(e) => {
                         e.stopPropagation();
                         playerApi.setLike(t.id, !t.liked).then((liked) => likeBus.emit(t.id, liked)).catch(() => {});

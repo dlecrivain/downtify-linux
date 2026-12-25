@@ -62,6 +62,8 @@ type Listener = () => void;
 
 const SAVE_DEBOUNCE_MS = 1500;
 const NOW_PLAYING_EVERY_MS = 30_000;
+const GONE = "This song is no longer in your library";
+
 /** Songs skipped in a row because they wouldn't play, before stopping. */
 const MAX_SKIPS = 3;
 const SKIP_NOTE_MS = 8000;
@@ -448,6 +450,7 @@ class PlayerStore {
   private async sourceFor(track: Track): Promise<string> {
     if (track.online) return onlineSource(track);
     if (track.local_path) return localTrackUrl(track.id);
+    if (track.imported) throw GONE;
     const cached = this.streamCache.get(track.id);
     const nowSec = Date.now() / 1000;
     if (cached && cached.expires_at > nowSec) return cached.url;
@@ -507,7 +510,7 @@ class PlayerStore {
     } catch (e) {
       if (token !== this.loadToken) return;
       this.audio.pause(); // the previous song may still be playing
-      this.set({ loading: false, playing: false, error: track.local_path ? String(e) : `Not downloaded and the server is unreachable` });
+      this.set({ loading: false, playing: false, error: track.local_path || e === GONE ? String(e) : `Not downloaded and the server is unreachable` });
       return;
     }
     if (token !== this.loadToken) return;
@@ -1154,6 +1157,13 @@ class PlayerStore {
     this.scheduleSave();
   }
 
+  /** The server got a song that was imported: its own one takes the place. */
+  replaceTrack(id: string, by: Track) {
+    const swap = (t: Track) => (t.id === id ? { ...by, auto: t.auto } : t);
+    this.set({ queue: this.snap.queue.map(swap), current: this.snap.current && swap(this.snap.current) });
+    this.scheduleSave();
+  }
+
   /** Called after a download finished, so the next play uses the file. */
   applyLocalPath(trackId: string, localPath: string | null) {
     const queue = this.snap.queue.map((t) => (t.id === trackId ? { ...t, local_path: localPath } : t));
@@ -1165,7 +1175,7 @@ class PlayerStore {
 
   private maybeReportListen() {
     const t = this.snap.current;
-    if (!t || this.listenReported || t.online) return;
+    if (!t || this.listenReported || t.online || t.imported) return;
     const d = this.audio.duration || t.duration || 0;
     if (!d) return;
     const threshold = Math.min(d / 2, 240);
@@ -1177,7 +1187,7 @@ class PlayerStore {
 
   private trackPayload() {
     const t = this.snap.current;
-    return t ? { track_id: t.online ? "" : t.id, title: t.title, artist: t.artist, album: t.album, duration: Math.round(t.duration || 0) } : {};
+    return t ? { track_id: t.online || t.imported ? "" : t.id, title: t.title, artist: t.artist, album: t.album, duration: Math.round(t.duration || 0) } : {};
   }
 
   private pushNowPlaying(state: "playing" | "paused" | "stopped") {

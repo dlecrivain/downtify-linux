@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Settings, artFor, coverUrl, fmtDuration, playerApi } from "../api";
+import { Settings, artFor, canLike, coverUrl, fmtDuration, playerApi } from "../api";
 import { usePlayer, usePlayerProgress } from "../player/usePlayer";
 import { likeBus } from "../likeBus";
 import { DownloadButton } from "./DownloadButton";
@@ -208,7 +208,7 @@ export function MiniPlayer({ settings, online, onSettings, onRestoreFull }: Prop
                 <button
                   className={`icon heart k-status k-heart ${current.liked || pendingLike?.state === "liked" ? "on" : ""}`}
                   onClick={toggleLike}
-                  disabled={!online || (!!current.online && !!pendingLike && pendingLike.state !== "failed" && pendingLike.state !== "liked")}
+                  disabled={!canLike(current, online) || (!!current.online && !!pendingLike && pendingLike.state !== "failed" && pendingLike.state !== "liked")}
                   title={current.online ? (pendingLike ? (pendingLike.state === "liked" ? "Saved and liked" : "Saving to your library…") : "Save to your library and like it") : current.liked ? "Unlike" : "Like"}
                 >
                   {current.online ? (pendingLike?.state === "liked" ? "♥" : pendingLike && pendingLike.state !== "failed" ? <span className="heart-saving">♥</span> : "♡") : current.liked ? "♥" : "♡"}

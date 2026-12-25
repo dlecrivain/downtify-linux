@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { addToLibrary, saveAndLike } from "../saveLike";
-import { PlaylistSummary, Track, api, isEditable, playerApi, playlistsApi } from "../api";
+import { PlaylistSummary, Track, api, canLike, isEditable, playerApi, playlistsApi } from "../api";
 import { player } from "../player/store";
 import { likeBus } from "../likeBus";
 import { downloadsApi, useDownload } from "../downloads";
@@ -136,14 +136,14 @@ export function MiniStrip({
               true,
             ),
           track.liked ? "♥" : "♡",
-          { on: track.liked, disabled: !online },
+          { on: track.liked, disabled: !canLike(track, online) },
         )}
         {track.local_path
-          ? key("Remove from this PC", () => act(() => downloadsApi.removeLocal([track.id])), "✓", { on: true })
+          ? key(track.imported ? "Take out of the library (the file stays)" : "Remove from this PC", () => act(() => downloadsApi.removeLocal([track.id])), "✓", { on: true })
           : track.online
             ? key("Add to library (download on server)", () => act(addOnline, true), "⤓", { disabled: !online || adding })
             : key(downloading ? "Downloading…" : "Download to this PC", () => act(() => downloadsApi.download([track.id]), true), "⤓", { disabled: !online || !!downloading })}
-        {key("Add to playlist", () => startPicking(), "＋", { disabled: !online || !!track.online, on: picking })}
+        {key("Add to playlist", () => startPicking(), "＋", { disabled: !online || !!track.online || track.imported, on: picking })}
         {key("Go to album", () => act(() => openInFull({ album_id: track.album_id, album: track.album, album_artist: track.album_artist, artist_id: track.artist_id, cover_track_id: track.id })), "◫", {
           disabled: !track.album_id,
         })}

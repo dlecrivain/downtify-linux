@@ -174,7 +174,31 @@ fn cover_size(query: &str) -> u32 {
         .unwrap_or(300)
 }
 
+/// The file of a song the server doesn't know (see import.rs).
+fn imported_file(app: &AppHandle, id: &str) -> Option<PathBuf> {
+    let state = app.state::<AppState>();
+    let conn = state.db.lock().ok()?;
+    db::is_imported(&conn, id).then(|| db::local_path(&conn, id)).flatten().map(PathBuf::from)
+}
+
+/// An imported song's cover, which is in the file or next to it.
+pub(crate) async fn serve_imported_cover(app: &AppHandle, id: &str) -> Option<Result<Response<Vec<u8>>, StatusCode>> {
+    let file = imported_file(app, id)?;
+    let cover = tauri::async_runtime::spawn_blocking(move || crate::import::cover_of(&file)).await.ok().flatten();
+    let Some(bytes) = cover else { return Some(Err(StatusCode::NOT_FOUND)) };
+    let response = Response::builder()
+        .header(header::CONTENT_TYPE, image_type(&bytes))
+        .header(header::CONTENT_LENGTH, bytes.len())
+        .header(header::CACHE_CONTROL, "max-age=86400")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(bytes);
+    Some(response.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR))
+}
+
 async fn serve_cover(app: &AppHandle, id: &str, query: &str) -> Result<Response<Vec<u8>>, StatusCode> {
+    if let Some(own) = serve_imported_cover(app, id).await {
+        return own;
+    }
     let size = cover_size(query);
     let cache = cover_cache_path(app, id, size).ok_or(StatusCode::NOT_FOUND)?;
     let bytes = match std::fs::read(&cache) {
@@ -290,6 +314,16 @@ async fn serve_playlist_cover(app: &AppHandle, query: &str) -> Result<Response<V
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
+fn image_type(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "image/png"
+    } else if bytes.len() > 12 && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else {
+        "image/jpeg"
+    }
+}
+
 /// `/artist-art?path=/downloads/…&v=<version>`: an artist's photo as the
 /// server saved it (the address `GET /api/artists/art` gives), fetched with
 /// the device token and cached on disk per path and version.
@@ -332,16 +366,9 @@ async fn serve_artist_art(app: &AppHandle, query: &str) -> Result<Response<Vec<u
             b
         }
     };
-    let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-        "image/png"
-    } else if bytes.len() > 12 && &bytes[8..12] == b"WEBP" {
-        "image/webp"
-    } else {
-        "image/jpeg"
-    };
     Response::builder()
         .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, mime)
+        .header(header::CONTENT_TYPE, image_type(&bytes))
         .header(header::CACHE_CONTROL, "max-age=86400")
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .body(bytes)

@@ -62,6 +62,8 @@ export interface Track {
   local_path: string | null;
   liked: boolean;
   orphaned: boolean;
+  /** Your own file (File → Import): only on this PC, unknown to the server. */
+  imported: boolean;
   /** When it was downloaded to this PC (unix seconds); 0 if the file was there before. */
   downloaded_at: number;
   /** Set for songs from outside the library (Discover, online search). */
@@ -155,6 +157,8 @@ export const api = {
   setMusicDir: (path: string) => invoke<Settings>("set_music_dir", { path }),
   /** Mark library songs already in the music folder as on this PC. */
   scanMusicFolder: () => invoke<ScanResult>("scan_music_folder"),
+  /** Add music files of this PC, or whole folders, to the library. */
+  importSongs: (paths: string[]) => invoke<ImportResult>("import_songs", { paths }),
   openMusicFolder: () => invoke<void>("open_music_folder"),
   showFile: (trackId: string) => invoke<void>("show_file", { trackId }),
 };
@@ -164,6 +168,17 @@ export interface ScanResult {
   files: number;
   missing: number;
 }
+
+export interface ImportResult {
+  files: number;
+  added: number;
+  linked: number;
+  already: number;
+  unreadable: number;
+}
+
+/** Likes are kept by the server, except those of imported songs. */
+export const canLike = (t: Track, online: boolean) => online || t.imported;
 
 export function fmtDuration(s: number): string {
   if (!s || s < 0) return "–";

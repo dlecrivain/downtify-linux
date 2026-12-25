@@ -74,7 +74,7 @@ function AboutPanel({ t }: { t: Track }) {
     setMoreBio(false);
     if (!name) return;
     let cancelled = false;
-    artistInfo(name, !t.online)
+    artistInfo(name, !t.online && !t.imported)
       .then((i) => !cancelled && setInfo(i))
       .catch(() => {});
     return () => {

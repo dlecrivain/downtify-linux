@@ -82,7 +82,8 @@ export async function libraryIndex(): Promise<Map<string, Track>> {
   if (!indexPromise) {
     indexPromise = api.listTracks({ limit: 20000 }).then((all) => {
       const m = new Map<string, Track>();
-      for (const t of all) m.set(`${norm(t.title)}|${firstArtist(t.artist)}`, t);
+      // The server can still be asked for a song only this PC has.
+      for (const t of all) if (!t.imported) m.set(`${norm(t.title)}|${firstArtist(t.artist)}`, t);
       index = m;
       return m;
     });
@@ -125,6 +126,7 @@ export function toTrack(s: OnlineSong, idx?: Map<string, Track>): Track {
     local_path: null,
     liked: false,
     orphaned: false,
+    imported: false,
     downloaded_at: 0,
     online: { cover: s.cover_url ?? "", video_id: vid, preview: s.preview_url || undefined, song: s },
   } as Track;

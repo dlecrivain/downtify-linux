@@ -218,14 +218,29 @@ pub async fn sync_library(app: tauri::AppHandle, state: State<'_, AppState>, ref
     // Being online is a good moment to deliver plays made offline.
     let _ = flush_pending(&state, &client).await;
 
-    let mut conn = state.db.lock().map_err(|e| e.to_string())?;
-    let (upserted, deleted) =
-        db::apply_library(&mut conn, lib.full, &lib.tracks, &lib.deleted, lib.cursor)?;
-    db::replace_playlists(&mut conn, &playlists)?;
-    db::replace_likes(&mut conn, &likes)?;
-    db::set_meta(&conn, "last_sync", &now().to_string())?;
-    let missing = downloads::missing_for_keep_synced(&conn)?;
-    drop(conn);
+    let (upserted, deleted, replaced) = {
+        let mut conn = state.db.lock().map_err(|e| e.to_string())?;
+        let (upserted, deleted) = db::apply_library(&mut conn, lib.full, &lib.tracks, &lib.deleted, lib.cursor)?;
+        db::replace_playlists(&mut conn, &playlists)?;
+        db::replace_likes(&mut conn, &likes)?;
+        db::set_meta(&conn, "last_sync", &now().to_string())?;
+        let replaced = if upserted > 0 { crate::import::give_way(&conn)? } else { Vec::new() };
+        (upserted, deleted, replaced)
+    };
+    for r in &replaced {
+        if r.liked {
+            let _ = like(&state, &client, &r.server, true).await;
+        }
+        let track = {
+            let conn = state.db.lock().map_err(|e| e.to_string())?;
+            db::get_track(&conn, &r.server)?
+        };
+        let _ = app.emit("track-replaced", serde_json::json!({ "id": r.imported, "track": track }));
+    }
+    let missing = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        downloads::missing_for_keep_synced(&conn)?
+    };
     if !missing.is_empty() {
         downloads::enqueue(&app, missing);
     }
@@ -365,6 +380,14 @@ pub async fn scan_music_folder(app: tauri::AppHandle) -> Result<crate::scan::Sca
         .map_err(|e| e.to_string())?
 }
 
+/// Add the user's own music files, or folders of them, to the library.
+#[tauri::command]
+pub async fn import_songs(app: tauri::AppHandle, paths: Vec<String>) -> Result<crate::import::ImportResult, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::import::import(&app, paths))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 // ── Player support ──────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -423,6 +446,10 @@ pub async fn stream_url(state: State<'_, AppState>, track_id: String) -> Result<
 /// cannot open the app's own `media` addresses. Valid as long as a stream.
 #[tauri::command]
 pub async fn cover_address(state: State<'_, AppState>, track_id: String) -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    if db::is_imported(&*state.db.lock().map_err(|e| e.to_string())?, &track_id) {
+        return Ok(format!("{}/cover/{track_id}", crate::sound::sound_address()?));
+    }
     let item = serde_json::json!({
         "path": format!("/api/v1/tracks/{track_id}/cover"),
         "params": { "size": "300" },
@@ -433,7 +460,19 @@ pub async fn cover_address(state: State<'_, AppState>, track_id: String) -> Resu
 
 #[tauri::command]
 pub async fn set_like(state: State<'_, AppState>, track_id: String, liked: bool) -> Result<bool, String> {
-    let client = client_for(&state)?;
+    {
+        // The server doesn't know these: the like stays on this PC.
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        if db::is_imported(&conn, &track_id) {
+            db::set_like(&conn, &track_id, liked)?;
+            return Ok(liked);
+        }
+    }
+    like(&state, &client_for(&state)?, &track_id, liked).await?;
+    Ok(liked)
+}
+
+async fn like(state: &AppState, client: &Client, track_id: &str, liked: bool) -> Result<(), String> {
     client
         .send_json(
             reqwest::Method::PUT,
@@ -443,8 +482,7 @@ pub async fn set_like(state: State<'_, AppState>, track_id: String, liked: bool)
         .await
         .map_err(String::from)?;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    db::set_like(&conn, &track_id, liked)?;
-    Ok(liked)
+    db::set_like(&conn, track_id, liked)
 }
 
 async fn send_listen(client: &Client, l: &db::Listen) -> Result<(), ApiError> {
@@ -881,7 +919,7 @@ pub async fn edit_playlist_tracks(
             let mut out = Vec::new();
             for id in ids {
                 match db::get_track(&conn, id)? {
-                    Some(t) if !t.orphaned => {
+                    Some(t) if !t.orphaned && !t.imported => {
                         if let Some(f) = t.row.get("file").and_then(|v| v.as_str()) {
                             out.push(f.to_string());
                         }

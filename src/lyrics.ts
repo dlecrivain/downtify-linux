@@ -37,7 +37,7 @@ export function loadLyrics(t: Track): Promise<SongLyrics> {
   let p = cache.get(t.id);
   if (!p) {
     p = invoke<{ synced: string; plain: string; source: SongLyrics["source"] }>("get_lyrics", {
-      id: t.online ? null : t.id,
+      id: t.online || t.imported ? null : t.id,
       title: t.title,
       artist: t.artists?.[0] || t.artist,
       album: t.album || "",

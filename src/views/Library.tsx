@@ -9,7 +9,7 @@ import {
   Summary,
   Track,
   api,
-  artFor, coverUrl,
+  artFor, canLike, coverUrl,
   fmtDuration,
   homeApi,
   isEditable,
@@ -324,7 +324,8 @@ export function Library({
   useEffect(
     () =>
       localBus.on((id, local_path) => {
-        setTracks((ts) => ts.map((t) => (t.id === id ? { ...t, local_path } : t)));
+        // An imported song without its file is no song of the library any more.
+        setTracks((ts) => ts.filter((t) => t.id !== id || !t.imported || local_path).map((t) => (t.id === id ? { ...t, local_path } : t)));
         reloadPlaylists();
       }),
     [reloadPlaylists],
@@ -1178,7 +1179,9 @@ export function trackMenu(
     { label: label("Play next"), onClick: () => player.playNext(tracks) },
     { label: label("Add to queue"), onClick: () => player.addToQueue(tracks) },
   ];
-  if (!one?.online) items.push({ label: label("Add to playlist"), submenu: addToPlaylistItems(env, () => ids, opts.addToPlaylist) });
+  // Playlists are kept by the server, which doesn't know imported songs.
+  if (tracks.every((t) => t.imported)) items.push({ label: label("Add to playlist"), hint: "not on the server", disabled: true });
+  else if (!one?.online) items.push({ label: label("Add to playlist"), submenu: addToPlaylistItems(env, () => ids, opts.addToPlaylist) });
   if (inPlaylist && opts.removeFromPlaylist) {
     items.push({ label: label(`Remove from "${inPlaylist.name}"`), disabled: !env.online, onClick: () => opts.removeFromPlaylist!(inPlaylist.name, ids) });
   }
@@ -1186,7 +1189,7 @@ export function trackMenu(
   if (one) {
     items.push({
       label: one.liked ? "Unlike" : "Like",
-      disabled: !env.online,
+      disabled: !canLike(one, env.online),
       onClick: () => {
         // A song from outside the library is saved on the server first.
         if (one.online) saveAndLike(one).catch(() => {});
@@ -1213,7 +1216,10 @@ export function trackMenu(
       onClick: () =>
         api.showFile(shown.id).catch(() => env.setNotice(`Couldn't open "${shown.title}" in ${fileManager}; the file may have been moved or deleted.`)),
     });
-    items.push({ label: label("Remove from this PC"), onClick: () => downloadsApi.removeLocal(tracks.filter((t) => t.local_path).map((t) => t.id)) });
+    const copies = tracks.filter((t) => t.local_path && !t.imported);
+    const own = tracks.filter((t) => t.imported);
+    if (copies.length) items.push({ label: label("Remove from this PC"), onClick: () => downloadsApi.removeLocal(copies.map((t) => t.id)) });
+    if (own.length) items.push({ label: label("Take out of the library"), hint: "the file stays", onClick: () => downloadsApi.removeLocal(own.map((t) => t.id)) });
   }
   if (one) {
     items.push({ separator: true });
@@ -2020,7 +2026,7 @@ function TrackTable({
   const [bodyKey, setBodyKey] = useState(0);
 
   async function toggleLike(t: Track) {
-    if (!online) return;
+    if (!canLike(t, online)) return;
     try {
       const liked = await playerApi.setLike(t.id, !t.liked);
       likeBus.emit(t.id, liked);
@@ -2142,6 +2148,12 @@ function TrackTable({
                     · gone from server
                   </span>
                 )}
+                {t.imported && (
+                  <span className="imported" title="Your own file: on this PC only, the server doesn't have it">
+                    {" "}
+                    · imported
+                  </span>
+                )}
               </td>
               <td className="c-artist">
                 {t.artist_id ? (
@@ -2181,12 +2193,12 @@ function TrackTable({
               <td className="c-like">
                 <button
                   className={`icon heart ${t.liked ? "on" : ""}`}
-                  disabled={!online}
+                  disabled={!canLike(t, online)}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleLike(t);
                   }}
-                  title={online ? (t.liked ? "Unlike" : "Like") : "Likes need the server"}
+                  title={canLike(t, online) ? (t.liked ? "Unlike" : "Like") : "Likes need the server"}
                 >
                   {t.liked ? "♥" : "♡"}
                 </button>

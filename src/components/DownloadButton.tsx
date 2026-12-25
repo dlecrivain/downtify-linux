@@ -14,10 +14,10 @@ export function DownloadButton({ track, online, size = 16 }: { track: Track; onl
 
   if (confirm) {
     return (
-      <span className="dl-confirm icons" onClick={(e) => e.stopPropagation()} title="Remove this file from this PC?">
+      <span className="dl-confirm icons" onClick={(e) => e.stopPropagation()} title={track.imported ? "Take this song out of your library? The file stays" : "Remove this file from this PC?"}>
         <button
           className="icon confirm-yes"
-          title="Yes, remove from this PC"
+          title={track.imported ? "Yes, take it out of the library" : "Yes, remove from this PC"}
           onClick={() => {
             downloadsApi.removeLocal([track.id]).catch(() => {});
             setConfirm(false);
@@ -74,7 +74,7 @@ export function DownloadButton({ track, online, size = 16 }: { track: Track; onl
     return (
       <button
         className="icon dl on"
-        title={track.orphaned ? "On this PC (no longer on the server). Click to remove" : "On this PC. Click to remove"}
+        title={track.imported ? "Your own file. Click to take it out of the library" : track.orphaned ? "On this PC (no longer on the server). Click to remove" : "On this PC. Click to remove"}
         onClick={(e) => {
           e.stopPropagation();
           setConfirm(true);

@@ -4025,3 +4025,7 @@ table.tracks th.c-state,
 table.tracks td.c-state {
   width: 190px;
 }
+.imported {
+  color: var(--fg-2);
+  font-size: 12px;
+}

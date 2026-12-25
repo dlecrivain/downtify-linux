@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod downloads;
+mod import;
 mod media;
 #[cfg(target_os = "linux")]
 mod one_copy;
@@ -144,6 +145,7 @@ pub fn run() {
             commands::list_playlists,
             commands::set_music_dir,
             commands::scan_music_folder,
+            commands::import_songs,
             commands::open_music_folder,
             commands::show_file,
             commands::set_stream_quality,

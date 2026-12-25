@@ -7,6 +7,7 @@ const ROWS: [string, string][] = [
   ["Ctrl + L", "Like / unlike the playing song"],
   ["Ctrl + K  or  Ctrl + F", "Search, or paste a link to download"],
   ["Alt + ← / →", "Back / forward"],
+  ["Ctrl + O", "Import songs from this PC (add Shift for a folder)"],
   ["Ctrl + Q", "Quit"],
   ["Scroll on volume", "Volume ± 2"],
   ["Double-click a song", "Play it, with its list as the queue"],

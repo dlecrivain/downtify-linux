@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { api, fmtAgo, fmtWhen, playerApi, Settings, ServerStatus, Summary } from "./api";
+import { api, canLike, fmtAgo, fmtWhen, playerApi, Settings, ServerStatus, Summary } from "./api";
 import { Setup } from "./views/Setup";
 import { Library } from "./views/Library";
 import { SettingsView } from "./views/SettingsView";
@@ -25,6 +25,7 @@ import { applyLinkTargets, collectionLink, linkTargetsWaiting, startLink } from 
 import type { Track } from "./api";
 import { isLinux } from "./platform";
 import { MenuBar } from "./components/MenuBar";
+import { importSongs } from "./importSongs";
 import { lookSoon, setQueueOnline } from "./serverQueue";
 
 const LIST_SECTIONS = new Set(["tracks", "albums", "playlists", "search"]);
@@ -134,6 +135,19 @@ export default function App() {
   }, [settings?.paired, status?.online]);
 
   useEffect(() => localBus.on(() => refreshSummary()), [refreshSummary]);
+  useEffect(() => {
+    const onChange = () => {
+      refreshSummary();
+      invalidateLibraryIndex();
+      setLibraryVersion((v) => v + 1);
+    };
+    window.addEventListener("downtify-library-changed", onChange);
+    return () => window.removeEventListener("downtify-library-changed", onChange);
+  }, [refreshSummary]);
+  useEffect(() => {
+    const un = listen<{ id: string; track: Track | null }>("track-replaced", (e) => e.payload.track && player.replaceTrack(e.payload.id, e.payload.track));
+    return () => void un.then((u) => u());
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -256,6 +270,11 @@ export default function App() {
         setMini(!(settings?.mini ?? false));
         return;
       }
+      if (e.ctrlKey && e.key.toLowerCase() === "o" && settings?.paired && !settings.mini) {
+        e.preventDefault();
+        importSongs(e.shiftKey);
+        return;
+      }
       if (e.ctrlKey && e.key.toLowerCase() === "q") {
         e.preventDefault();
         invoke("quit_app").catch(() => {});
@@ -297,7 +316,7 @@ export default function App() {
       } else if (e.ctrlKey && e.key.toLowerCase() === "l") {
         e.preventDefault();
         const t = player.getSnapshot().current;
-        if (t && online) {
+        if (t && canLike(t, online)) {
           if (t.online) saveAndLike(t).catch(() => {});
           else playerApi.setLike(t.id, !t.liked).then((liked) => likeBus.emit(t.id, liked)).catch(() => {});
         }
@@ -324,7 +343,7 @@ export default function App() {
       window.removeEventListener("mouseup", onMouse, true);
       window.removeEventListener("auxclick", onMouse, true);
     };
-  }, [online, settings?.mini, setMini]);
+  }, [online, settings?.mini, settings?.paired, setMini]);
 
   // Safety net: if the webview ever navigates its own history, stay put.
   useEffect(() => {

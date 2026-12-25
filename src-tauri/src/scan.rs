@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
 
-const AUDIO: &[&str] = &["mp3", "m4a", "mp4", "flac", "opus", "ogg", "oga", "wav", "aac", "aiff", "aif", "ape", "wv", "mpc"];
-const MAX_GAP_SECS: f64 = 2.0;
+pub(crate) const AUDIO: &[&str] = &["mp3", "m4a", "mp4", "flac", "opus", "ogg", "oga", "wav", "aac", "aiff", "aif", "ape", "wv", "mpc"];
+pub(crate) const MAX_GAP_SECS: f64 = 2.0;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -161,15 +161,18 @@ const VERSION_WORDS: &[&str] = &[
 
 /// The file (or the album folder it sits in) is marked as a live,
 /// acoustic, remix… version that the song is not.
-fn other_version(p: &Path, wanted: &str) -> bool {
+pub(crate) fn other_version(p: &Path, wanted: &str) -> bool {
     let name = |x: Option<&std::ffi::OsStr>| x.map(|s| norm(&s.to_string_lossy())).unwrap_or_default();
-    let words = format!("{} {}", name(p.file_stem()), name(p.parent().and_then(|d| d.file_name())));
+    says_other_version(&format!("{} {}", name(p.file_stem()), name(p.parent().and_then(|d| d.file_name()))), wanted)
+}
+
+pub(crate) fn says_other_version(words: &str, wanted: &str) -> bool {
     words
         .split(' ')
         .any(|w| VERSION_WORDS.contains(&w) && !wanted.contains(&format!(" {w} ")))
 }
 
-fn is_audio(p: &Path) -> bool {
+pub(crate) fn is_audio(p: &Path) -> bool {
     p.extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .is_some_and(|e| AUDIO.contains(&e.as_str()))
@@ -192,7 +195,7 @@ fn length_of(p: &Path) -> Option<f64> {
 }
 
 /// Lowercase letters and digits, everything else one space.
-fn norm(s: &str) -> String {
+pub(crate) fn norm(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut space = false;
     for ch in s.chars().flat_map(char::to_lowercase) {
@@ -225,7 +228,7 @@ fn strip_brackets(s: &str) -> String {
 }
 
 /// A name with and without its bracketed parts, normalised.
-fn variants(s: &str) -> Vec<String> {
+pub(crate) fn variants(s: &str) -> Vec<String> {
     let mut v = vec![norm(s), norm(&strip_brackets(s))];
     v.retain(|k| !k.is_empty());
     v.dedup();
@@ -234,7 +237,7 @@ fn variants(s: &str) -> Vec<String> {
 
 /// Keys a file is indexed under: its name, without brackets, and without a
 /// leading track number ("01 - Title", "01. Title").
-fn stem_keys(stem: &str) -> Vec<String> {
+pub(crate) fn stem_keys(stem: &str) -> Vec<String> {
     let mut keys = variants(stem);
     let trimmed = stem.trim_start();
     let digits = trimmed.chars().take_while(|c| c.is_ascii_digit()).count();
@@ -249,7 +252,7 @@ fn stem_keys(stem: &str) -> Vec<String> {
     keys
 }
 
-fn first_artist(artist: &str) -> &str {
+pub(crate) fn first_artist(artist: &str) -> &str {
     let mut end = artist.len();
     for sep in [", ", " & ", " feat", " Feat", " ft.", " x ", " X ", "; ", " / "] {
         if let Some(i) = artist.find(sep) {
@@ -260,7 +263,7 @@ fn first_artist(artist: &str) -> &str {
 }
 
 /// Keys a song is looked up by: the server's file name and "Artist - Title".
-fn track_keys(file: &str, title: &str, artist: &str) -> Vec<String> {
+pub(crate) fn track_keys(file: &str, title: &str, artist: &str) -> Vec<String> {
     let mut keys = Vec::new();
     if let Some(stem) = Path::new(&file.replace('\\', "/")).file_stem() {
         keys.extend(variants(&stem.to_string_lossy()));

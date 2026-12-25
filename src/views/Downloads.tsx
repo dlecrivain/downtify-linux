@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Track, api } from "../api";
+import { Track, api, fmtDay } from "../api";
 import { DownloadState } from "../components/DownloadState";
 import { ServerDownloads } from "../components/ServerDownloads";
 import { clearFinished, downloadsApi, localBus, useDownloads } from "../downloads";
 import { JobState, useServerQueue } from "../serverQueue";
 
 /** When a song came to this PC. */
-const since = (t: Track) => t.downloaded_at;
+const since = (t: Track) => t.downloaded_at || (t.imported ? t.added : 0);
 
 export type RowMark = (t: Track) => { className: string; pct?: number } | undefined;
 
@@ -108,10 +108,11 @@ export function Downloads({ online, renderTable }: { online: boolean; renderTabl
   };
   const rowState = (t: Track) => {
     const p = byId.get(t.id);
-    if (t.local_path && !t.downloaded_at && !p)
+    if (t.imported || (t.local_path && !t.downloaded_at && !p))
       return (
         <span className="dl-status">
-          <span className="dl-pill">Found on this PC</span>
+          <span className="dl-pill">{t.imported ? "Imported" : "Found on this PC"}</span>
+          {t.imported && <small>{fmtDay(t.added)}</small>}
         </span>
       );
     return <DownloadState state={stateOf(t)} progress={p?.total ? (p.received / p.total) * 100 : 0} at={p ? p.at : t.downloaded_at} />;

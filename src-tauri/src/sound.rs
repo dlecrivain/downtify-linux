@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::media::{mime_for, parse_range, serve_online};
+use crate::media::{mime_for, parse_range, serve_imported_cover, serve_online};
 use crate::{db, AppState};
 
 const LONGEST_REQUEST: usize = 16 * 1024;
@@ -59,13 +59,10 @@ async fn answer(app: &AppHandle, mut stream: TcpStream, secret: &str) -> std::io
             None => refuse(&mut stream, StatusCode::NOT_FOUND).await,
         }
     } else if let Some(video_id) = route.strip_prefix("/online/") {
-        match serve_online(app, video_id, range.as_deref()).await {
-            Ok(response) => {
-                send_head(&mut stream, &response).await?;
-                stream.write_all(response.body()).await
-            }
-            Err(status) => refuse(&mut stream, status).await,
-        }
+        send(&mut stream, serve_online(app, video_id, range.as_deref()).await).await
+    } else if let Some(id) = route.strip_prefix("/cover/") {
+        // For the desktop's media popup; the server's songs have a signed address.
+        send(&mut stream, serve_imported_cover(app, id).await.unwrap_or(Err(StatusCode::NOT_FOUND))).await
     } else {
         refuse(&mut stream, StatusCode::NOT_FOUND).await
     }
@@ -116,6 +113,16 @@ async fn send_file(stream: &mut TcpStream, path: &Path, range: Option<&str>) -> 
     file.seek(SeekFrom::Start(start)).await?;
     tokio::io::copy(&mut file.take(length), stream).await?;
     Ok(())
+}
+
+async fn send(stream: &mut TcpStream, answer: Result<Response<Vec<u8>>, StatusCode>) -> std::io::Result<()> {
+    match answer {
+        Ok(response) => {
+            send_head(stream, &response).await?;
+            stream.write_all(response.body()).await
+        }
+        Err(status) => refuse(stream, status).await,
+    }
 }
 
 async fn refuse(stream: &mut TcpStream, status: StatusCode) -> std::io::Result<()> {

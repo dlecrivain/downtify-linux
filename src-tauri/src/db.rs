@@ -97,6 +97,8 @@ pub fn open(path: &Path) -> Result<Connection, String> {
     .map_err(|e| e.to_string())?;
     // Older databases: add columns introduced later.
     let _ = conn.execute("ALTER TABLE tracks ADD COLUMN orphaned INTEGER NOT NULL DEFAULT 0", []);
+    // 1 = the user's own music, unknown to the server (see import.rs).
+    let _ = conn.execute("ALTER TABLE tracks ADD COLUMN imported INTEGER NOT NULL DEFAULT 0", []);
     // 1 = the user's own file, found by the folder scan: never deleted by us.
     let _ = conn.execute("ALTER TABLE local_files ADD COLUMN found INTEGER NOT NULL DEFAULT 0", []);
     // Songs the user removed after the folder scan found them: never matched again.
@@ -161,7 +163,7 @@ pub fn apply_library(
         removed = tx
             .execute("DELETE FROM tracks WHERE id NOT IN (SELECT track_id FROM local_files)", [])
             .map_err(|e| e.to_string())?;
-        tx.execute("UPDATE tracks SET orphaned = 1", [])
+        tx.execute("UPDATE tracks SET orphaned = 1 WHERE imported = 0", [])
             .map_err(|e| e.to_string())?;
     }
     {
@@ -262,7 +264,9 @@ pub fn replace_playlists(conn: &mut Connection, lists: &[Playlist]) -> Result<()
 
 pub fn replace_likes(conn: &mut Connection, ids: &[String]) -> Result<(), String> {
     let tx = conn.transaction().map_err(|e| e.to_string())?;
-    tx.execute("DELETE FROM likes", []).map_err(|e| e.to_string())?;
+    // The server knows nothing of imported songs: their likes stay.
+    tx.execute("DELETE FROM likes WHERE track_id NOT IN (SELECT id FROM tracks WHERE imported = 1)", [])
+        .map_err(|e| e.to_string())?;
     {
         let mut ins = tx
             // The server can list a song twice: keep its first place.
@@ -333,12 +337,23 @@ pub fn is_found_file(conn: &Connection, track_id: &str) -> bool {
 pub type MissingTrack = (String, String, String, f64, String);
 
 pub fn tracks_not_local(conn: &Connection) -> Result<Vec<MissingTrack>, String> {
+    names_of(
+        conn,
+        "NOT EXISTS (SELECT 1 FROM local_files l WHERE l.track_id = t.id)
+         AND NOT EXISTS (SELECT 1 FROM scan_skip k WHERE k.track_id = t.id)",
+    )
+}
+
+/// The same for every song of the server, on this PC or not.
+pub fn server_tracks(conn: &Connection) -> Result<Vec<MissingTrack>, String> {
+    names_of(conn, "1")
+}
+
+fn names_of(conn: &Connection, which: &str) -> Result<Vec<MissingTrack>, String> {
     let mut stmt = conn
-        .prepare(
-            "SELECT id, title, artist, duration, json FROM tracks t
-             WHERE orphaned = 0 AND NOT EXISTS (SELECT 1 FROM local_files l WHERE l.track_id = t.id)
-               AND NOT EXISTS (SELECT 1 FROM scan_skip k WHERE k.track_id = t.id)",
-        )
+        .prepare(&format!(
+            "SELECT id, title, artist, duration, json FROM tracks t WHERE orphaned = 0 AND imported = 0 AND {which}"
+        ))
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| {
@@ -356,9 +371,71 @@ pub fn tracks_not_local(conn: &Connection) -> Result<Vec<MissingTrack>, String> 
 pub fn clear_local_file(conn: &Connection, track_id: &str) -> Result<(), String> {
     conn.execute("DELETE FROM local_files WHERE track_id = ?1", [track_id])
         .map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM tracks WHERE id = ?1 AND orphaned = 1", [track_id])
+    if is_imported(conn, track_id) {
+        conn.execute("DELETE FROM likes WHERE track_id = ?1", [track_id]).map_err(|e| e.to_string())?;
+    }
+    conn.execute("DELETE FROM tracks WHERE id = ?1 AND (orphaned = 1 OR imported = 1)", [track_id])
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+// ── Imported songs (import.rs) ──────────────────────────────────────────
+
+pub fn is_imported(conn: &Connection, track_id: &str) -> bool {
+    conn.query_row("SELECT imported FROM tracks WHERE id = ?1", [track_id], |r| r.get(0)).unwrap_or(false)
+}
+
+/// Add a song of the user's own; `row` has the fields of a server track.
+pub fn add_imported(conn: &Connection, row: &Value) -> Result<(), String> {
+    conn.execute(
+        "INSERT OR REPLACE INTO tracks(id, title, artist, album, album_artist, album_id, artist_id,
+                            track_number, duration, added, json, imported)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1)",
+        params![
+            s(row, "id"),
+            s(row, "title"),
+            s(row, "artist"),
+            s(row, "album"),
+            s(row, "album_artist"),
+            s(row, "album_id"),
+            s(row, "artist_id"),
+            row.get("track_number").and_then(|x| x.as_i64()).unwrap_or(0),
+            row.get("duration").and_then(|x| x.as_f64()).unwrap_or(0.0),
+            row.get("added").and_then(|x| x.as_i64()).unwrap_or(0),
+            row.to_string(),
+        ],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// Every imported song with its file.
+pub fn imported_songs(conn: &Connection) -> Result<Vec<Track>, String> {
+    let mut stmt = conn
+        .prepare(&format!("{TRACK_SELECT} WHERE t.imported = 1 AND l.path IS NOT NULL"))
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], row_to_track).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+/// The server's copy of an imported song has arrived: it takes over the file
+/// and the play history. Its own copy on this PC, if it has one, is kept.
+pub fn replace_imported(conn: &Connection, imported: &str, server: &str, path: &str, size: i64) -> Result<(), String> {
+    conn.execute("UPDATE history SET track_id = ?2 WHERE track_id = ?1", [imported, server]).map_err(|e| e.to_string())?;
+    clear_local_file(conn, imported)?;
+    set_found_file(conn, server, path, size)
+}
+
+/// Artist and album ids by name, so imported songs join those already there:
+/// (artist id, album id, album artist, album).
+pub fn known_names(conn: &Connection) -> Result<Vec<(String, String, String, String)>, String> {
+    let mut stmt = conn
+        .prepare("SELECT DISTINCT artist_id, album_id, album_artist, album FROM tracks ORDER BY imported DESC")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
 pub fn track_exists(conn: &Connection, track_id: &str) -> Result<bool, String> {
@@ -369,12 +446,26 @@ pub fn track_exists(conn: &Connection, track_id: &str) -> Result<bool, String> {
 }
 
 pub fn playlist_track_ids(conn: &Connection, name: &str) -> Result<Vec<String>, String> {
-    Ok(conn
-        .query_row("SELECT track_ids FROM playlists WHERE name = ?1", [name], |r| r.get::<_, String>(0))
+    let found = conn
+        .query_row("SELECT track_ids, liked, mine FROM playlists WHERE name = ?1", [name], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)? && r.get::<_, bool>(2)?))
+        })
         .optional()
-        .map_err(|e| e.to_string())?
-        .and_then(|txt| serde_json::from_str(&txt).ok())
-        .unwrap_or_default())
+        .map_err(|e| e.to_string())?;
+    let Some((ids, liked)) = found else { return Ok(Vec::new()) };
+    let mut out = if liked { imported_likes(conn)? } else { Vec::new() };
+    out.extend(serde_json::from_str::<Vec<String>>(&ids).unwrap_or_default());
+    Ok(out)
+}
+
+/// Liked songs only this PC knows, newest first: they open the user's list
+/// of liked songs, which otherwise comes from the server.
+fn imported_likes(conn: &Connection) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT k.track_id FROM likes k JOIN tracks t ON t.id = k.track_id WHERE t.imported = 1 ORDER BY k.position")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], |r| r.get(0)).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
 /// Track ids for server file paths, in the given order (unknown paths skipped).
@@ -574,8 +665,12 @@ pub fn recent_albums(conn: &Connection, limit: i64) -> Result<Vec<Album>, String
 
 pub fn clear_all(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
-        "DELETE FROM tracks; DELETE FROM playlists; DELETE FROM likes;
-         DELETE FROM local_files; DELETE FROM scan_skip; DELETE FROM meta; DELETE FROM pending_listens; DELETE FROM history; DELETE FROM keep_synced;",
+        // The user's own songs have nothing to do with the server: they stay.
+        "DELETE FROM tracks WHERE imported = 0; DELETE FROM playlists;
+         DELETE FROM likes WHERE track_id NOT IN (SELECT id FROM tracks);
+         DELETE FROM local_files WHERE track_id NOT IN (SELECT id FROM tracks);
+         DELETE FROM history WHERE track_id NOT IN (SELECT id FROM tracks);
+         DELETE FROM scan_skip; DELETE FROM meta; DELETE FROM pending_listens; DELETE FROM keep_synced;",
     )
     .map_err(|e| e.to_string())
 }
@@ -588,11 +683,13 @@ pub struct Track {
     pub local_path: Option<String>,
     pub liked: bool,
     pub orphaned: bool,
+    /// The user's own music, unknown to the server.
+    pub imported: bool,
     /// When it was downloaded to this PC; 0 if the file was there before.
     pub downloaded_at: i64,
 }
 
-const TRACK_SELECT: &str = "SELECT t.json, l.path, (k.track_id IS NOT NULL), t.orphaned, COALESCE(l.downloaded_at, 0)
+const TRACK_SELECT: &str = "SELECT t.json, l.path, (k.track_id IS NOT NULL), t.orphaned, t.imported, COALESCE(l.downloaded_at, 0)
     FROM tracks t
     LEFT JOIN local_files l ON l.track_id = t.id
     LEFT JOIN likes k ON k.track_id = t.id";
@@ -607,7 +704,8 @@ fn row_to_track(r: &rusqlite::Row) -> rusqlite::Result<Track> {
         local_path,
         liked,
         orphaned,
-        downloaded_at: r.get(4)?,
+        imported: r.get(4)?,
+        downloaded_at: r.get(5)?,
     })
 }
 
@@ -640,16 +738,7 @@ pub struct TrackQuery {
 pub fn list_tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, String> {
     // Playlists hold an ordered id list; honour that order.
     if let Some(name) = &q.playlist {
-        let ids: Vec<String> = conn
-            .query_row(
-                "SELECT track_ids FROM playlists WHERE name = ?1",
-                [name],
-                |r| r.get::<_, String>(0),
-            )
-            .optional()
-            .map_err(|e| e.to_string())?
-            .and_then(|txt| serde_json::from_str(&txt).ok())
-            .unwrap_or_default();
+        let ids = playlist_track_ids(conn, name)?;
         let mut stmt = conn
             .prepare(&format!("{TRACK_SELECT} WHERE t.id = ?1"))
             .map_err(|e| e.to_string())?;
@@ -814,6 +903,7 @@ pub fn list_playlists(conn: &Connection) -> Result<Vec<PlaylistSummary>, String>
         .prepare("SELECT 1 FROM local_files WHERE track_id = ?1")
         .map_err(|e| e.to_string())?;
     let kept = keep_synced(conn)?;
+    let own_likes = imported_likes(conn)?;
     let rows = stmt
         .query_map([], |r| {
             Ok((
@@ -837,11 +927,15 @@ pub fn list_playlists(conn: &Connection) -> Result<Vec<PlaylistSummary>, String>
         .map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for row in rows {
-        let (name, liked, manual, count, cover, ids_txt, (owner, visibility, mine, followed, shared_with_me, is_new, shared_txt)) =
+        let (name, liked, manual, mut count, cover, ids_txt, (owner, visibility, mine, followed, shared_with_me, is_new, shared_txt)) =
             row.map_err(|e| e.to_string())?;
         let shared_with: Vec<String> = serde_json::from_str(&shared_txt).unwrap_or_default();
         let ids: Vec<String> = serde_json::from_str(&ids_txt).unwrap_or_default();
         let mut local_count = 0;
+        if liked && mine {
+            count += own_likes.len() as i64;
+            local_count += own_likes.len() as i64;
+        }
         for id in &ids {
             if local.exists([id]).map_err(|e| e.to_string())? {
                 local_count += 1;
